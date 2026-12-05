@@ -6,25 +6,21 @@ The SandeepCloud AWS stack as Terraform, scanned in GitHub Actions with Checkov 
 
 ## Context lives in the vault, not here
 
-This folder holds the code. The project's memory (decisions, inventory, logs and tasks) lives in the Obsidian vault:
+This folder holds the code. The project's memory (state, decisions, inventory, logs and tasks) lives in the Obsidian vault at **`../Obsidian Vault/LLM-Wiki/Projects/SandeepCloud IaC/`** (path relative to this folder; both sit in the same OneDrive root). The project's short name there is `IaC`.
 
-**`../Obsidian Vault/LLM-Wiki/Raw/Files/SandeepCloud IaC/`** (path relative to this folder; both sit in the same OneDrive root)
+**Session routine:** follow the "Project memory" section of the vault's `CLAUDE.md` (`../Obsidian Vault/LLM-Wiki/CLAUDE.md`). For this project:
 
-| Note | Use it for |
-|---|---|
-| `00 IaC - Project Hub.md` | Where we are, goals, phases, key dates. **Read first, every session** |
-| `01 IaC - Current AWS Inventory.md` | Every live resource with its ID and import plan (last verified 2026-10-22) |
-| `02 IaC - Design and Decisions.md` | Why things are built this way. Check here before changing a design choice |
-| `03 IaC - Build Log, Problems and Solutions.md` | Append an entry at the end of every session: done → broke → why → fix → verified |
-| `04 IaC - Questions and Answers.md` | Plain-language glossary. Add terms as they come up |
-| `05 IaC - Task Board.md` | The one task list. Update it in the same turn a task or decision comes up |
+- Hub: `Projects/SandeepCloud IaC/00 IaC - Project Hub.md`
+- Task board: `Projects/SandeepCloud IaC/05 IaC - Task Board.md`
+- The hub's status box is **rewritten** each session, never stacked: move the text it replaces to `IaC - Hub History.md` first.
 
-**Session start:** read 00 and 05. If note 01 is more than about two weeks old, re-verify the parts you're about to touch.
-**Session end:** append to 03, tick or add items in 05, and refresh the summary box in 00.
+What this project adds to that routine:
 
-The vault has its own rules (`Obsidian Vault/LLM-Wiki/CLAUDE.md`). Only edit files in the `SandeepCloud IaC` folder there, and never put secrets or machine-local paths in vault notes.
+- Its 01 note is `01 IaC - Current AWS Inventory.md` (every live resource with its ID and import plan). If it's more than about two weeks old, re-verify the parts you're about to touch.
+- Check `02 IaC - Design and Decisions.md` before changing a design choice.
+- Only edit files in the `SandeepCloud IaC` folder of the vault, and never put secrets or machine-local paths in vault notes.
 
-**The homelab laptop's notes, for context.** SandeepCloud's VM runs on the homelab laptop, which has its own vault folder: **`../Obsidian Vault/LLM-Wiki/Raw/Files/Homelab projects/`** (start at `00 Homelab - Project Hub`; reorganized 2026-11-08). Read a note there when a task touches the laptop. They're read-only from here (see the rule above).
+**The homelab laptop's notes, for context.** SandeepCloud's VM runs on the homelab laptop, which has its own vault folder: **`../Obsidian Vault/LLM-Wiki/Projects/Homelab projects/`** (start at `00 Homelab - Project Hub`; reorganized 2026-11-08). Read a note there when a task touches the laptop. They're read-only from here (see the rule above).
 
 | Note | Read it for |
 |---|---|
