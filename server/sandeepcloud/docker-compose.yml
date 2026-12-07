@@ -172,7 +172,7 @@ services:
   watchtower:
     <<: *hardening
     # Maintained fork (containrrr/watchtower was archived Dec 2025). Pinned by digest.
-    image: nickfedor/watchtower:1.24.1@sha256:617a7d5523280cb73adac4d7977604afbe66b7ea86211f2ae0cbfa2043041d61
+    image: nickfedor/watchtower:1.24.3@sha256:849df619799241d19611336404e47d6a1c38373b1da5210aaaa1c3abd70d4187
     container_name: sandeepcloud_watchtower
     mem_limit: 64m
     environment:
