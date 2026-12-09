@@ -1,26 +1,26 @@
 # SandeepCloud-IAC
 
-The SandeepCloud AWS stack as Terraform, scanned in GitHub Actions with Checkov and Trivy, plus CloudTrail, GuardDuty and AWS Config for the account. The stack is the Nextcloud/apps server and the Ad-Blocker DoH server, both in us-east-1. The goal: if the account has to change, the whole stack moves in about an hour.
+SandeepCloud as code: the server layer the VM runs (`server/`: compose files, provisioning, backups, restore), the Cloudflare zone in Terraform (`envs/cloudflare`, state in R2), and the former AWS stack in Terraform (`bootstrap/`, `envs/prod`), all scanned in GitHub Actions with Checkov and Trivy. The goal: the whole stack can be rebuilt somewhere else in about an hour.
 
-**Since 2026-10-28, SandeepCloud runs on a Hyper-V VM on the homelab laptop** behind a Cloudflare Tunnel (`server/homelab/hyperv/`, Tailscale name `sandeepcloud`). It's temporary, until the next cloud provider. **Both AWS servers were torn down on 2026-10-29** (`envs/prod` README); the Ad-Blocker is dark until it's needed again, and comes back from its restic backups.
+**Since 2026-10-28, SandeepCloud runs on a Hyper-V VM on the homelab laptop** behind a Cloudflare Tunnel (`server/homelab/hyperv/`, Tailscale name `sandeepcloud`). **It stays there** (decided 2026-12-07): no cloud provider for SandeepCloud. Azure for Students is for the fire drill and probably Uptime Kuma and the Ad-Blocker. **Both AWS servers were torn down on 2026-10-29** (`envs/prod` README), and on **2026-12-09 the CloudTrail trail, both S3 buckets (trail logs and the `envs/prod` Terraform state) and the Wazuh reader user/stack were deleted**; the account closes 2026-12-27. Whether to archive `bootstrap/` and `envs/prod` is an open decision (vault 05 Decide). The Ad-Blocker is dark until it's needed again, and comes back from its restic backups.
 
 ## Context lives in the vault, not here
 
-This folder holds the code. The project's memory (state, decisions, inventory, logs and tasks) lives in the Obsidian vault at **`../Obsidian Vault/LLM-Wiki/Projects/SandeepCloud IaC/`** (path relative to this folder; both sit in the same OneDrive root). The project's short name there is `IaC`.
+This folder holds the code. The project's memory (state, decisions, inventory, logs and tasks) lives in the Obsidian vault at **`../Obsidian Vault/LLM-Wiki/Projects/Homelab projects/SandeepCloud IaC/`** (path relative to this folder; both sit in the same OneDrive root; moved there from `Projects/SandeepCloud IaC/` on 2026-12-09). The project's short name there is `IaC`.
 
 **Session routine:** follow the "Project memory" section of the vault's `CLAUDE.md` (`../Obsidian Vault/LLM-Wiki/CLAUDE.md`). For this project:
 
-- Hub: `Projects/SandeepCloud IaC/00 IaC - Project Hub.md`
-- Task board: `Projects/SandeepCloud IaC/05 IaC - Task Board.md`
+- Hub: `Projects/Homelab projects/SandeepCloud IaC/00 IaC - Project Hub.md`
+- Task board: `Projects/Homelab projects/SandeepCloud IaC/05 IaC - Task Board.md`
 - The hub's status box is **rewritten** each session, never stacked: move the text it replaces to `IaC - Hub History.md` first.
 
 What this project adds to that routine:
 
 - Its 01 note is `01 IaC - Current AWS Inventory.md` (every live resource with its ID and import plan). If it's more than about two weeks old, re-verify the parts you're about to touch.
 - Check `02 IaC - Design and Decisions.md` before changing a design choice.
-- Only edit files in the `SandeepCloud IaC` folder of the vault, and never put secrets or machine-local paths in vault notes.
+- Only edit files in the `Homelab projects/SandeepCloud IaC` folder of the vault, and never put secrets or machine-local paths in vault notes.
 
-**The homelab laptop's notes, for context.** SandeepCloud's VM runs on the homelab laptop, which has its own vault folder: **`../Obsidian Vault/LLM-Wiki/Projects/Homelab projects/`** (start at `00 Homelab - Project Hub`; reorganized 2026-11-08). Read a note there when a task touches the laptop. They're read-only from here (see the rule above).
+**The homelab laptop's notes, for context.** SandeepCloud's VM runs on the homelab laptop, whose notes sit next to this project's, in **`../Obsidian Vault/LLM-Wiki/Projects/Homelab projects/`** (start at `00 Homelab - Project Hub`; reorganized 2026-11-08). Read a note there when a task touches the laptop. They're read-only from here (see the rule above).
 
 | Note | Read it for |
 |---|---|
@@ -28,12 +28,21 @@ What this project adds to that routine:
 | Homelab Laptop/03 Homelab Laptop - Build Log, Problems and Solutions | The old "doc 08" (same Part numbers): WSL/Docker, the Wazuh manager, the watcher and Uptime Kuma (§10.6), CIS hardening |
 | Wazuh/07 Wazuh - Triage Playbook | Handling a Wazuh alert |
 | 05 Wazuh - Build Log, Problems and Solutions / 06 Wazuh - What It Does | Wazuh history and custom rules / a plain-language overview |
-| 03 Wazuh - AWS CloudTrail Integration | How Wazuh reads this account's trail bucket (keep its name and policy working) |
+| 03 Wazuh - AWS CloudTrail Integration | History: how Wazuh read this account's trail bucket (reader turned off and trail deleted 2026-12-09) |
 | Tailscale/ 01 / 04 | The tailnet design and the access policy (`tag:server`, ports 1514 and 8000) |
+
+## Changes on the sandeepcloud VM
+
+The VM runs this repo's `server/` files and is kept matching `main`. **Any change on the VM** (packages, containers and images, compose or config files, timers, users and keys, Tailscale, the tunnel, backups) is recorded in **both** places, in the same session:
+
+- **The repo:** the change lands in `server/` (branch + PR; commit and push only when Sandeep asks). If something was changed live on the VM first, bring the repo back in line before the session ends, or note the drift on the task board.
+- **The vault** (`Projects/Homelab projects/SandeepCloud IaC/`): an entry in **03**, the task board **05**, the hub's status box; **01** when something appears or disappears, **02** when a design choice changes. If the change also touches the homelab laptop (Hyper-V, firewall, Wazuh, Beszel, Serve), add a Part to `Homelab Laptop/03` too (from a Homelab-folder session).
+
+Production changes on the VM are still Sandeep's to run or approve.
 
 ## Hard dates
 
-- **The AWS account is on the Free plan.** As of 2026-10-22, the credits run out around **2026-12-22** ($78.92 left, $1.26/day). The plan itself ends 2026-12-27. Either event **closes the account**. **Act by 2026-12-15**: upgrade to Paid or finish the move.
+- **The AWS account is on the Free plan and closes on 2026-12-27 19:46 UTC** (decided: let it close; $53.96 credit left on 2026-12-09). Nothing of SandeepCloud is left in it since 2026-12-09.
 - A **separate research AWS account** (SRI) exists. **Never point this repo at the SRI account** and never touch its resources. SRI work takes priority when it's active.
 
 ## Who does what
@@ -50,8 +59,8 @@ What this project adds to that routine:
 2. **Protect the live servers:** `prevent_destroy = true` and `ignore_changes = [ami, user_data]` on both `aws_instance` resources. Read every plan line marked `-/+` or `destroy` out loud before it goes anywhere near apply.
 3. **No secrets in Terraform.** That covers `.tf`, tfvars, outputs and state. App `.env` files, DB passwords, API keys, the Wazuh reader's access key, the Tailscale auth key and the Cloudflare token all stay out. Pass the Cloudflare token via the `CLOUDFLARE_API_TOKEN` env var, read from a file outside this folder.
 4. **Personal values go in `terraform.tfvars` (gitignored):** IPs, the account ID, email. Keep `terraform.tfvars.example` committed. Write `<ACCOUNT_ID>` in docs.
-5. **Leave the CloudFormation stacks alone:** `claude-readonly-role` and `wazuh-cloudtrail-reader` stay in CloudFormation.
-6. **Don't create a second CloudTrail trail** (the second copy of management events is billed). The Wazuh manager reads the existing trail bucket, so keep its name and policy working.
+5. **Leave the CloudFormation stack `claude-readonly-role` alone.** (`wazuh-cloudtrail-reader` was deleted 2026-12-09.)
+6. **CloudTrail:** the trail and its bucket were deleted 2026-12-09 and Wazuh's reader is off. If a trail is ever needed again on a new account, keep to one trail (the first copy of management events is free; a second is billed).
 7. **Scanner findings:** fix what's free. Skip what costs money inline, with a reason (`#checkov:skip=ID:reason`), and record it in the README's accepted-risk table.
 8. **GitHub Actions:** pin every third-party action to a full commit SHA (version in a comment), set `permissions:` per job, never use `pull_request_target`, and never run `apply` in CI.
 9. Pin versions: `required_version` for Terraform, providers in `.terraform.lock.hcl` (commit it).

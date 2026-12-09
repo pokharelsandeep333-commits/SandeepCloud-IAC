@@ -4,6 +4,9 @@ Creates the S3 bucket that holds Terraform state for `envs/prod`: `sandeepcloud-
 
 State for this folder stays **local** (`terraform.tfstate`, gitignored). It holds only bucket settings. In a new account, run this again; don't carry the old state over.
 
+> [!WARNING]
+> **2026-12-09:** this bucket was emptied and deleted by hand (the account closes on 2026-12-27). Kept as reference for a future account.
+
 ## Apply (Sandeep, once per account)
 
 ```powershell
