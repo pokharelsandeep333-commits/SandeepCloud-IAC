@@ -1,9 +1,12 @@
 # modules/web-host
 
+> [!WARNING]
+> **Archived 2026-12-09** ([why](../../README.md)). Both servers it built were destroyed on 2026-10-29; nothing here runs anymore.
+
 One public web server on EC2: the instance, an Elastic IP and its association, the key pair, a security group with its ingress and egress rules, and (optional) status-check alarms that reboot or recover the instance. `envs/prod` calls it once per server.
 
 > [!NOTE]
-> **Moved 2026-10-28:** SandeepCloud now runs on a Hyper-V VM on the homelab laptop, behind a Cloudflare Tunnel ([`server/homelab/hyperv`](../../server/homelab/hyperv/), `sandeepcloud_origin = "tunnel"`). It's temporary, until the next cloud provider. **Both AWS servers were torn down on 2026-10-29** ([`envs/prod`](../../envs/prod/README.md#teardown-of-both-servers-2026-10)), so nothing calls this module right now. It stays as the code to build them again.
+> **Moved 2026-10-28:** SandeepCloud now runs on a Hyper-V VM on the homelab laptop, behind a Cloudflare Tunnel ([`server/homelab/hyperv`](../../../../server/homelab/hyperv/), `sandeepcloud_origin = "tunnel"`). It's temporary, until the next cloud provider. **Both AWS servers were torn down on 2026-10-29** ([`envs/prod`](../../envs/prod/README.md#teardown-of-both-servers-2026-10)), so nothing calls this module right now. It stays as the code to build them again.
 
 ## Built in, not configurable
 

@@ -1,5 +1,8 @@
-# Static checks for the Terraform in this repo. No AWS credentials, no plan,
+# Static checks for the Terraform in this repo. No cloud credentials, no plan,
 # never apply: Sandeep runs plan/apply locally.
+#
+# archive/ (the former AWS stack, archived 2026-12-09) is frozen reference code:
+# validate, TFLint, Checkov and Trivy skip it; fmt and gitleaks still cover it.
 #
 # Every action is pinned to a full commit SHA (version in the comment), and
 # every action release was at least a week old when pinned. The tool versions
@@ -73,7 +76,7 @@ jobs:
           TF_REGISTRY_DISCOVERY_RETRY: "5"
           TF_REGISTRY_CLIENT_TIMEOUT: "30"
         run: |
-          for dir in bootstrap envs/prod envs/cloudflare; do
+          for dir in envs/cloudflare; do
             echo "::group::$dir"
             for attempt in 1 2 3; do
               terraform -chdir="$dir" init -backend=false -input=false && break
@@ -91,15 +94,17 @@ jobs:
         with:
           tflint_version: ${{ env.TFLINT_VERSION }}
 
-      # The token only raises the API rate limit for the plugin download.
+      # One directory at a time (not --recursive), so archive/ stays out.
       - name: 🔍 TFLint
         id: tflint
         if: ${{ !cancelled() }}
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         run: |
           tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
-          tflint --recursive --config "$GITHUB_WORKSPACE/.tflint.hcl" --format compact
+          for dir in envs/cloudflare modules/cloudflare-zone; do
+            echo "::group::$dir"
+            tflint --chdir="$dir" --config "$GITHUB_WORKSPACE/.tflint.hcl" --format compact
+            echo "::endgroup::"
+          done
 
       - name: 📝 Summary
         if: ${{ !cancelled() }}
@@ -115,8 +120,8 @@ jobs:
             echo "| Check | Scope | Result |"
             echo "|---|---|---|"
             echo "| 🎨 \`terraform fmt\` | whole repo | $(icon "$FMT") |"
-            echo "| ✅ \`terraform validate\` | \`bootstrap\`, \`envs/prod\`, \`envs/cloudflare\` | $(icon "$VALIDATE") |"
-            echo "| 🔍 TFLint + AWS ruleset | every module | $(icon "$TFLINT") |"
+            echo "| ✅ \`terraform validate\` | \`envs/cloudflare\` | $(icon "$VALIDATE") |"
+            echo "| 🔍 TFLint | \`envs/cloudflare\`, \`modules/cloudflare-zone\` | $(icon "$TFLINT") |"
             echo
             echo "<sub>Terraform $TERRAFORM_VERSION · TFLint $TFLINT_VERSION</sub>"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -148,6 +153,7 @@ jobs:
       - name: 🛡️ Checkov
         run: |
           checkov --directory . --framework terraform github_actions \
+            --skip-path archive \
             --download-external-modules false --soft-fail \
             --output cli --output sarif --output-file-path console,checkov.sarif
 
@@ -184,8 +190,8 @@ jobs:
 
       - name: 🔎 Trivy
         run: |
-          trivy config --exit-code 0 .
-          trivy config --quiet --exit-code 0 --format sarif --output trivy.sarif .
+          trivy config --skip-dirs archive --exit-code 0 .
+          trivy config --skip-dirs archive --quiet --exit-code 0 --format sarif --output trivy.sarif .
 
       # A fork's token can't write security events, so only upload for this repo's own branches.
       - name: 📤 Upload Checkov results to code scanning

@@ -1,6 +1,6 @@
 # envs/cloudflare
 
-The root module for the Cloudflare zone `sandeeppokharel.com.np`: all 14 DNS records and the Email Routing rules, through [`modules/cloudflare-zone`](../../modules/cloudflare-zone). It's separate from `envs/prod` because the zone outlives the AWS account: the servers move, the zone stays.
+The root module for the Cloudflare zone `sandeeppokharel.com.np`: all 14 DNS records and the Email Routing rules, through [`modules/cloudflare-zone`](../../modules/cloudflare-zone). It was kept separate from the AWS root module (now archived in `archive/aws/envs/prod`) because the zone outlives any one host: the servers move, the zone stays.
 
 **State lives in Cloudflare R2**, not in the AWS state bucket, so it survives the AWS teardown.
 
@@ -119,7 +119,7 @@ Save the token in your password manager and in `C:\Users\DSU\.secrets\cloudflare
 
 ### 4. Plan, in a fresh PowerShell window
 
-Use a fresh window, not the one used for `envs/prod`: `aws configure export-credentials` sets `AWS_*` variables that would clash with the R2 keys.
+Use a fresh window, not one used for AWS: `aws configure export-credentials` sets `AWS_*` variables that would clash with the R2 keys.
 
 ```powershell
 cd "C:\Users\DSU\OneDrive - Dakota State University\SandeepCloud-IAC\envs\cloudflare"

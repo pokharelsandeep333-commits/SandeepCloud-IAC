@@ -18,14 +18,14 @@
 ---
 
 > [!NOTE]
-> **Moved 2026-10-28:** SandeepCloud now runs on a Hyper-V VM on the homelab laptop, behind a Cloudflare Tunnel ([`server/homelab/hyperv`](server/homelab/hyperv/), `sandeepcloud_origin = "tunnel"`). It's temporary, until the next cloud provider. **Both AWS servers were torn down on 2026-10-29** ([`envs/prod`](envs/prod/README.md#teardown-of-both-servers-2026-10)); the Ad-Blocker is dark until it's needed again, and comes back from its backups. AWS details here describe the stack before the teardown.
+> **Moved 2026-10-28:** SandeepCloud now runs on a Hyper-V VM on the homelab laptop, behind a Cloudflare Tunnel ([`server/homelab/hyperv`](server/homelab/hyperv/), `sandeepcloud_origin = "tunnel"`), and **stays there** (decided 2026-12-07). **Both AWS servers were torn down on 2026-10-29**, and the AWS Terraform was **archived on 2026-12-09** in [`archive/aws/`](archive/aws/README.md) after its state bucket was deleted. The Ad-Blocker is dark until it's needed again, and comes back from its backups. AWS details here describe the stack before the teardown.
 
 ## ✨ At a glance
 
 | | |
 |---|---|
 | 🎯 **Goal** | If the stack ever has to move, rebuild it from code in **about an hour**, not a weekend |
-| 📦 **Managed** | 58 live AWS resources while both EC2 servers ran (Elastic IPs, security groups, CloudTrail and its bucket, EBS snapshot policy, budget, alarms); 13 since the 2026-10-29 teardown. Plus the Cloudflare zone: its DNS records, the tunnel and the Email Routing rules, with state in R2 |
+| 📦 **Managed** | The Cloudflare zone: its DNS records, the tunnel, Access, alerts and the Email Routing rules, with state in R2. Before: 58 live AWS resources while both EC2 servers ran (Elastic IPs, security groups, CloudTrail and its bucket, EBS snapshot policy, budget, alarms), archived 2026-12-09 |
 | 🔁 **Adopted, not rebuilt** | Every resource was brought in with `import` blocks until `terraform plan` said **`No changes.`**, then refactored into a module with `moved` blocks, still `No changes.` |
 | 🧩 **Modular** | One `web-host` module, called once per server, each with its own on/off switch, and one `cloudflare-zone` module, where moving a server is one variable |
 | 🛡️ **Scanned** | `fmt` · `validate` · TFLint · Checkov · Trivy · gitleaks on every PR, with findings in GitHub code scanning. **Zero open findings**: every one was fixed or accepted in code with a reason |
@@ -64,10 +64,6 @@ flowchart TB
         end
     end
 
-    subgraph aws["AWS · us-east-1 · account baseline only, no servers"]
-        trail[("📜 CloudTrail bucket")]
-    end
-
     user -->|HTTPS| edge
     cfd ==>|"① VM dials out once, stays open"| edge
     edge -.->|"② each request comes back down ①"| cfd
@@ -83,7 +79,6 @@ flowchart TB
     jobs -.->|"weekly, via tailnet"| rest
     jobs -->|"alerts :1514, via tailnet"| wazuh
     beszel -.->|"polls metrics :45876, via tailnet"| jobs
-    trail -->|read-only| wazuh
 ```
 
 - **Two doors, both opened from the inside, so the VM has no open ports.** `cloudflared` is the public door: ① it dials out to Cloudflare once and keeps the connection open, ② each visitor's request comes back down that connection to nginx on `localhost:443`. `tailscaled` is the private door: Tailscale SSH and Uptime Kuma, only for devices on the tailnet.
@@ -165,8 +160,10 @@ flowchart LR
 
 | Job | What it runs | Fails the build? |
 |---|---|---|
-| 🎨 **Format · Validate · Lint** | `terraform fmt -check`, `init -backend=false` + `validate` for each root module, TFLint with the AWS ruleset | ✅ Yes |
+| 🎨 **Format · Validate · Lint** | `terraform fmt -check` (whole repo), `init -backend=false` + `validate` for `envs/cloudflare`, TFLint | ✅ Yes |
 | 🛡️ **Security scan** | Checkov (Terraform + this workflow) and Trivy, uploaded to code scanning, then a 🚦 gate | ✅ Yes, on any finding not skipped in code with a reason |
+
+`archive/` is frozen: validate, TFLint, Checkov and Trivy skip it; `fmt` and gitleaks still cover it.
 | 🔐 **Secret scan** | gitleaks across the **whole git history** | ✅ Yes |
 
 **How the pipeline is locked down**
@@ -180,14 +177,16 @@ Each run writes a summary table per job to the run page.
 
 ## 🛡️ Security controls in the code
 
+The AWS rows are in the archived code (`archive/aws/`).
+
 | Control | Where |
 |---|---|
-| 🧷 `prevent_destroy` + `ignore_changes = [ami, user_data]` on both servers: a new AMI can never replace a live box | `modules/web-host` |
-| 🚪 No ingress on port 22; the module's input validation refuses it | `modules/web-host` |
-| 🔐 IMDSv2 required, encrypted gp3 root volumes, termination protection | `modules/web-host` |
-| 🛑 `allowed_account_ids`: Terraform refuses to run against any other AWS account | `providers.tf` |
-| 🗄️ Remote state in S3: versioned, encrypted, public access blocked, TLS-only, S3-native locking | `bootstrap/` |
-| 📜 Multi-region CloudTrail with log-file validation, bucket locked to the trail | `envs/prod/account.tf` |
+| 🧷 `prevent_destroy` + `ignore_changes = [ami, user_data]` on both servers: a new AMI can never replace a live box | `archive/aws/modules/web-host` |
+| 🚪 No ingress on port 22; the module's input validation refuses it | `archive/aws/modules/web-host` |
+| 🔐 IMDSv2 required, encrypted gp3 root volumes, termination protection | `archive/aws/modules/web-host` |
+| 🛑 `allowed_account_ids`: Terraform refuses to run against any other AWS account | `archive/aws/*/providers.tf` |
+| 🗄️ Remote state in S3: versioned, encrypted, public access blocked, TLS-only, S3-native locking | `archive/aws/bootstrap/` |
+| 📜 Multi-region CloudTrail with log-file validation, bucket locked to the trail | `archive/aws/envs/prod/account.tf` |
 | 🤖 **AI agents are read-only in AWS.** They write code and review plans, but can't read state or apply. A human runs every `apply` | [`CLAUDE.md`](CLAUDE.md) |
 
 ## ⚠️ Accepted risks
@@ -213,24 +212,21 @@ Phase 3 took the first scan's **25 findings (Checkov 16, Trivy 9)** to zero: **7
 
 ```text
 .
-├── 🧱 bootstrap/            S3 state bucket (local state, applied once per account)
-├── 🌐 envs/prod/            Root module for the live account: backend, imports, both servers
 ├── ☁️ envs/cloudflare/      Root module for the Cloudflare zone (DNS + Email Routing), state in R2
-├── 🧩 modules/web-host/     One web server: instance, EIP, key pair, security group, rules, alarms
 ├── 🧩 modules/cloudflare-zone/  DNS records and Email Routing rules for one zone
 ├── 🖥️ server/               What runs inside the servers: compose files, host hardening, backups, cloud-init + restore
 ├── 📖 docs/                 RUNBOOK-migrate.md: the move, step by step
+├── 🗄️ archive/aws/          The former AWS stack (bootstrap/, envs/prod/, modules/web-host/), frozen 2026-12-09
 ├── ⚙️ .github/workflows/    iac.yml: the CI pipeline above
-└── 🔍 .tflint.hcl           TFLint config (Terraform + AWS rulesets)
+└── 🔍 .tflint.hcl           TFLint config (Terraform ruleset)
 ```
 
 ## 🚀 Running it
 
 Plans and applies run **locally from PowerShell**, never in CI. The step-by-step commands live with each root module:
 
-- 🧱 [`bootstrap/README.md`](bootstrap/README.md): create the state bucket (once per account)
-- 🌐 [`envs/prod/README.md`](envs/prod/README.md): init against the S3 backend, plan, apply
 - ☁️ [`envs/cloudflare/README.md`](envs/cloudflare/README.md): the zone, with its R2 backend and two scoped tokens
+- 🗄️ Archived, for reference: [`archive/aws/bootstrap/README.md`](archive/aws/bootstrap/README.md) (state bucket) and [`archive/aws/envs/prod/README.md`](archive/aws/envs/prod/README.md) (the AWS account)
 
 ```powershell
 terraform init "-backend-config=backend.hcl"   # backend.hcl and terraform.tfvars are gitignored
@@ -238,7 +234,7 @@ terraform plan -out tfplan                     # read every -/+ and destroy line
 terraform apply tfplan
 ```
 
-Each server can be built alone: set `enable_sandeepcloud` or `enable_adblocker` to `true` in `terraform.tfvars`. Both are `false` since the teardown.
+In the archived AWS code, each server could be built alone with `enable_sandeepcloud` or `enable_adblocker` in `terraform.tfvars`; both were `false` after the teardown.
 
 ## 🧭 Roadmap
 
@@ -248,10 +244,10 @@ Each server can be built alone: set `enable_sandeepcloud` or `enable_adblocker` 
 | 1 | 📥 Import all 58 resources → **`No changes.`**, then the module refactor | ✅ Done |
 | 2 | 🔄 CI: fmt, validate, TFLint, Checkov, Trivy, gitleaks → code scanning | ✅ Done |
 | 3 | 🩹 Triage findings: 25 → 0 (7 fixed, 18 accepted with reasons); the build now fails on any new one | ✅ Done |
-| 4 | 👁️ GuardDuty + AWS Config + alerts | ⏸️ On hold |
+| 4 | 👁️ GuardDuty + AWS Config + alerts | ❌ Dropped 2026-12-09: the AWS account closes 2026-12-27 |
 | 5 | 🖥️ Server layer: compose files and host hardening, encrypted backups to R2 + homelab (restore-tested), provider-neutral cloud-init + `restore.sh`, the migration runbook, and the Cloudflare zone in Terraform (17 imported → **`No changes.`**) | 🚧 Almost done: the compute module for the new cloud is left |
-| 6 | 🔥 Fire drill: rebuild from zero, restore, time it, tear it down | 📋 Planned (by Dec 13) |
-| 7 | 🚚 The move: rebuild on another cloud, switch DNS with one variable, tear down the AWS account | 🚧 Partly: SandeepCloud on the homelab since 2026-10-28, both AWS servers torn down 2026-10-29; the final cloud is still open |
+| 6 | 🔥 Fire drill: rebuild from zero on Azure for Students, restore, time it, tear it down | 📋 Planned (needs the Azure compute module) |
+| 7 | 🚚 The move off AWS | ✅ Done: SandeepCloud on the homelab since 2026-10-28 and staying there (decided 2026-12-07), both AWS servers torn down 2026-10-29, AWS code archived 2026-12-09 |
 
 ---
 
