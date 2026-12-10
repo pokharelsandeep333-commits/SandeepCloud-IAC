@@ -50,6 +50,8 @@ What runs **inside** the two servers. Terraform builds the instances; these file
 | `/home/ubuntu/uptime-kuma/data/` | |
 | `/home/ubuntu/Molecular-Zettelkasten/ec2-deployment/LLM-Wiki/` (the wiki the `arc-vault` container serves) | |
 
+Kuma status page `homepage` is stored in the backed-up Kuma data directory. It includes the Nextcloud, Portfolio, ShiftSentry and Wiki monitors. The Homelab Homepage widget reads this page without an API key using the existing Tailscale HTTPS endpoint.
+
 ## 🧰 Host setup outside Docker
 
 [`provision/`](provision/) now does all of this: `bootstrap.sh` on first boot, `restore.sh` by hand. The list stays as the plain-language version.
