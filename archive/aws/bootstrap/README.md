@@ -1,5 +1,8 @@
 # bootstrap
 
+> [!WARNING]
+> **Archived 2026-12-09** ([why](../README.md)). The bucket this created was deleted on 2026-12-09; nothing here runs anymore.
+
 Creates the S3 bucket that holds Terraform state for `envs/prod`: `sandeepcloud-tfstate-<ACCOUNT_ID>`, with versioning, SSE-S3, all public access blocked, ACLs off, a TLS 1.2+ policy and a lifecycle rule for old versions. Locking uses S3-native lock files (`use_lockfile = true` in the prod backend), so there is no DynamoDB table.
 
 State for this folder stays **local** (`terraform.tfstate`, gitignored). It holds only bucket settings. In a new account, run this again; don't carry the old state over.

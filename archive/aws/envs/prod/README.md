@@ -1,9 +1,12 @@
 # envs/prod
 
+> [!WARNING]
+> **Archived 2026-12-09** ([why](../../README.md)). Its state bucket was deleted on 2026-12-09, so `init` against the backend fails; nothing here runs anymore.
+
 The root module for the current AWS account: the account baseline (CloudTrail and its bucket, DLM snapshots, EBS default encryption, the budget), SandeepCloud and the Ad-Blocker server. State lives in the bootstrap bucket with S3-native locking.
 
 > [!NOTE]
-> **Moved 2026-10-28:** SandeepCloud now runs on a Hyper-V VM on the homelab laptop, behind a Cloudflare Tunnel ([`server/homelab/hyperv`](../../server/homelab/hyperv/), `sandeepcloud_origin = "tunnel"`). It's temporary, until the next cloud provider. **Both AWS servers were torn down on 2026-10-29** ([below](#teardown-of-both-servers-2026-10)); the Ad-Blocker is dark until it's needed again. AWS server details here describe the stack before the teardown.
+> **Moved 2026-10-28:** SandeepCloud now runs on a Hyper-V VM on the homelab laptop, behind a Cloudflare Tunnel ([`server/homelab/hyperv`](../../../../server/homelab/hyperv/), `sandeepcloud_origin = "tunnel"`). It's temporary, until the next cloud provider. **Both AWS servers were torn down on 2026-10-29** ([below](#teardown-of-both-servers-2026-10)); the Ad-Blocker is dark until it's needed again. AWS server details here describe the stack before the teardown.
 
 > [!WARNING]
 > **2026-12-09:** the CloudTrail trail, its bucket and this root's **state bucket** (`sandeepcloud-tfstate-<ACCOUNT_ID>`) were deleted by hand, and the AWS account closes on 2026-12-27. `terraform init` with the backend no longer works; CI only validates offline. This folder is kept as reference until the archive decision.

@@ -7,8 +7,5 @@ plugin "terraform" {
   preset  = "recommended"
 }
 
-plugin "aws" {
-  enabled = true
-  version = "0.50.0"
-  source  = "github.com/terraform-linters/tflint-ruleset-aws"
-}
+# The AWS ruleset (tflint-ruleset-aws 0.50.0) went with the AWS code into
+# archive/aws/ on 2026-12-09. Add an azurerm ruleset with the Azure compute module.

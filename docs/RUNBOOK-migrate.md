@@ -130,7 +130,7 @@ The maintenance flag lives in Nextcloud's `config.php`, so it is **in the backup
 
 ## 2. Build the new servers
 
-🔌 **provider:** the commands depend on the root module. The pattern is the same as [`envs/prod/README.md`](../envs/prod/README.md), from PowerShell:
+🔌 **provider:** the commands depend on the root module. The pattern is the same as the archived [`archive/aws/envs/prod/README.md`](../archive/aws/envs/prod/README.md), from PowerShell:
 
 ```powershell
 cd envs/<provider>
@@ -142,7 +142,7 @@ terraform output                # the new public IPs
 
 - Set `provision_repo_ref` (or whatever the module calls it) to the SHA of the commit being used: `git rev-parse origin/main`.
 - Either server can be built alone with its `enable_*` switch.
-- **AWS → AWS** (new account or region) still needs the AWS module to take `user_data`, and a fresh `bootstrap/` state bucket in the new account first.
+- **AWS** is no longer a target: the AWS code was archived on 2026-12-09 (`archive/aws/`). Reusing it means copying it out, a fresh `bootstrap/` state bucket in the new account, and a `user_data` input on `web-host`.
 
 🏠 **homelab:** no Terraform for the server. On the laptop, in an admin PowerShell:
 
@@ -350,7 +350,6 @@ The drill is also where these get tried, since a mistake there can't break a liv
 
 | Missing | Effect on this runbook | Tracked as |
 |---|---|---|
-| Compute module for the new cloud | Step 2 has no commands yet | Phase 5, after the provider cost check |
-| `user_data` input on `modules/web-host` | An AWS → AWS move can't hand the new server its cloud-init yet | Comes with the compute work |
+| Compute module for Azure (fire drill) | Step 2 has no commands yet | Phase 5/6, after the house move |
 | The Beszel agent in `provision/` | Step 9 reinstalls it by hand, and its installer pins the old Tailscale IP | Open: read `tailscale ip -4` instead, or move the installer into `server/` |
 | A run on a cloud server | The 🏠 path ran for real on 2026-10-28 (SandeepCloud). The 🔌 steps and the Ad-Blocker's move are checked only by reading | Phase 6 fire drill, due 2026-12-13 |

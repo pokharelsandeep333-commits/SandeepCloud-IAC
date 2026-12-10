@@ -1,8 +1,8 @@
 # SandeepCloud-IAC
 
-SandeepCloud as code: the server layer the VM runs (`server/`: compose files, provisioning, backups, restore), the Cloudflare zone in Terraform (`envs/cloudflare`, state in R2), and the former AWS stack in Terraform (`bootstrap/`, `envs/prod`), all scanned in GitHub Actions with Checkov and Trivy. The goal: the whole stack can be rebuilt somewhere else in about an hour.
+SandeepCloud as code: the server layer the VM runs (`server/`: compose files, provisioning, backups, restore), the Cloudflare zone in Terraform (`envs/cloudflare`, state in R2), and the former AWS stack in Terraform (archived 2026-12-09 in `archive/aws/`), all scanned in GitHub Actions with Checkov and Trivy. The goal: the whole stack can be rebuilt somewhere else in about an hour.
 
-**Since 2026-10-28, SandeepCloud runs on a Hyper-V VM on the homelab laptop** behind a Cloudflare Tunnel (`server/homelab/hyperv/`, Tailscale name `sandeepcloud`). **It stays there** (decided 2026-12-07): no cloud provider for SandeepCloud. Azure for Students is for the fire drill and probably Uptime Kuma and the Ad-Blocker. **Both AWS servers were torn down on 2026-10-29** (`envs/prod` README), and on **2026-12-09 the CloudTrail trail, both S3 buckets (trail logs and the `envs/prod` Terraform state) and the Wazuh reader user/stack were deleted**; the account closes 2026-12-27. Whether to archive `bootstrap/` and `envs/prod` is an open decision (vault 05 Decide). The Ad-Blocker is dark until it's needed again, and comes back from its restic backups.
+**Since 2026-10-28, SandeepCloud runs on a Hyper-V VM on the homelab laptop** behind a Cloudflare Tunnel (`server/homelab/hyperv/`, Tailscale name `sandeepcloud`). **It stays there** (decided 2026-12-07): no cloud provider for SandeepCloud. Azure for Students is for the fire drill and probably Uptime Kuma and the Ad-Blocker. **Both AWS servers were torn down on 2026-10-29**, and on **2026-12-09 the CloudTrail trail, both S3 buckets (trail logs and the AWS Terraform state) and the Wazuh reader user/stack were deleted**; the account closes 2026-12-27. **The AWS Terraform (`bootstrap/`, `envs/prod`, `modules/web-host`) was archived the same day in `archive/aws/`** (Sandeep's call): frozen reference code, out of validate/TFLint/Checkov/Trivy in CI. Don't edit it or bump its pins. The Ad-Blocker is dark until it's needed again, and comes back from its restic backups.
 
 ## Context lives in the vault, not here
 
@@ -65,14 +65,14 @@ Production changes on the VM are still Sandeep's to run or approve.
 8. **GitHub Actions:** pin every third-party action to a full commit SHA (version in a comment), set `permissions:` per job, never use `pull_request_target`, and never run `apply` in CI.
 9. Pin versions: `required_version` for Terraform, providers in `.terraform.lock.hcl` (commit it).
 
-## Planned layout
+## Layout
 
 ```
-bootstrap/        state bucket (local state, applied once by Sandeep)
-envs/prod/        root module for the current account (backend, imports, tfvars)
-modules/          account-baseline/, web-host/, cloudflare-zone/
+envs/cloudflare/  root module for the Cloudflare zone (state in R2)
+modules/          cloudflare-zone/ (an Azure compute module comes for the fire drill)
 server/           cloud-init, compose files, restore scripts (no secrets)
 docs/             RUNBOOK-migrate.md
+archive/aws/      former AWS stack: bootstrap/, envs/prod/, modules/web-host/ (frozen 2026-12-09)
 .github/workflows/iac.yml
 ```
 
