@@ -64,6 +64,7 @@ Production changes on the VM are still Sandeep's to run or approve.
 7. **Scanner findings:** fix what's free. Skip what costs money inline, with a reason (`#checkov:skip=ID:reason`), and record it in the README's accepted-risk table.
 8. **GitHub Actions:** pin every third-party action to a full commit SHA (version in a comment), set `permissions:` per job, never use `pull_request_target`, and never run `apply` in CI.
 9. Pin versions: `required_version` for Terraform, providers in `.terraform.lock.hcl` (commit it).
+10. **Dependabot** (since 2026-12-10, `.github/dependabot.yml`) opens the version-bump PRs for Actions, `envs/cloudflare` providers and the `server/` compose images; don't hand-bump what it covers. Before Sandeep merges one: a Terraform PR needs his `terraform plan` → `No changes.`; a Docker PR means a deploy on the VM in the same session (pull + `up -d`, his go) and a vault entry, so the VM keeps matching `main`.
 
 ## Layout
 

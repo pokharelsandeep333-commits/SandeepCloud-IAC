@@ -1,0 +1,87 @@
+# Dependabot version updates: GitHub Actions, Terraform providers and Docker images.
+#
+# Dependabot only opens PRs; nothing merges by itself. Every PR runs the normal
+# CI (fmt, validate, TFLint, Checkov, Trivy, gitleaks).
+#
+# - cooldown 7 days: a release has to be a week old before it's suggested (the
+#   same "at least a week old" rule the hand-made pins followed).
+# - Minor and patch updates are grouped into one PR per ecosystem; major
+#   updates come as separate PRs.
+# - archive/aws/ is frozen and not watched.
+#
+# Before merging:
+# - Terraform: Sandeep runs `terraform plan` in envs/cloudflare and it says
+#   "No changes." (the lock file and constraint change, nothing in Cloudflare).
+# - Docker (server/): the VM has to match main, so a merged image bump gets
+#   deployed on the VM in the same session (pull + up -d, Sandeep's go) and
+#   recorded in the vault IaC notes.
+
+version: 2
+
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Chicago"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(actions)"
+    groups:
+      actions-minor-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "terraform"
+    directories:
+      - "/envs/cloudflare"
+      - "/modules/cloudflare-zone"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Chicago"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(terraform)"
+    groups:
+      terraform-minor-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "docker-compose"
+    directories:
+      - "/server/sandeepcloud"
+      - "/server/sandeepcloud/uptime-kuma"
+      - "/server/homelab/rest-server"
+      - "/server/adblocker/adguardhome"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Chicago"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(docker)"
+    groups:
+      docker-minor-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # Own images float on latest/stable tags and are updated by Watchtower.
+      - dependency-name: "pokharelsandeep333/*"
+      - dependency-name: "docker.io/pokharelsandeep333/*"
+      # Stateful services: a major upgrade is a planned migration, not a bump
+      # (Nextcloud goes one major at a time, with occ upgrade; MariaDB and
+      # Redis change their data formats).
+      - dependency-name: "nextcloud"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "mariadb"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "redis"
+        update-types: ["version-update:semver-major"]
