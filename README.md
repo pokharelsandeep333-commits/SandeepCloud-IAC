@@ -172,6 +172,7 @@ flowchart LR
 - 🔑 `permissions: {}` at the top. Each job gets `contents: read`, and only the scan job gets `security-events: write`.
 - 🧾 Trivy and gitleaks come from their release tarballs, **checked against SHA-256 hashes written in the workflow** rather than through third-party actions. (In March 2026 `trivy-action`'s tags were hijacked; see [GHSA-69fq-xp46-6x23](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23).)
 - 🚫 No `pull_request_target`, no cloud credentials in CI, and **`apply` never runs in CI**.
+- 🤖 **Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) checks every Monday for newer Actions, Terraform providers and Docker images, with a 7-day cooldown, and opens PRs (minor and patch updates grouped). It never merges anything. A Terraform PR waits for a `No changes.` plan, and a Docker PR is deployed on the VM when it merges. Own images and major upgrades of Nextcloud, MariaDB and Redis are ignored.
 
 Each run writes a summary table per job to the run page.
 
