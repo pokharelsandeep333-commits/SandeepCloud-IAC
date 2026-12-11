@@ -6,7 +6,7 @@ terraform {
     cloudflare = {
       source = "cloudflare/cloudflare"
       # 5.27.x: the newest release at least two weeks old on 2026-10-26
-      version = "~> 5.27.0"
+      version = "~> 5.29.0"
     }
   }
 }
