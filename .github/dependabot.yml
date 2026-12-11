@@ -85,3 +85,7 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "redis"
         update-types: ["version-update:semver-major"]
+      # The Ad-Blocker is dark and its restic backup holds an AdGuard Home
+      # 0.107 config: take v1 when it is restored, tested (#54 closed 2026-12-10).
+      - dependency-name: "adguard/adguardhome"
+        update-types: ["version-update:semver-major"]
