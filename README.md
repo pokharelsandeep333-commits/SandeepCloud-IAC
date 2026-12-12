@@ -7,7 +7,7 @@
 [![IaC checks](https://github.com/pokharelsandeep333-commits/SandeepCloud-IAC/actions/workflows/iac.yml/badge.svg?branch=main)](https://github.com/pokharelsandeep333-commits/SandeepCloud-IAC/actions/workflows/iac.yml)
 ![Terraform](https://img.shields.io/badge/Terraform-1.16-7B42BC?logo=terraform&logoColor=white)
 ![AWS provider](https://img.shields.io/badge/AWS%20provider-6.x-FF9900?logo=amazonwebservices&logoColor=white)
-![Cloudflare provider](https://img.shields.io/badge/Cloudflare%20provider-5.27-F38020?logo=cloudflare&logoColor=white)
+![Cloudflare provider](https://img.shields.io/badge/Cloudflare%20provider-5.29-F38020?logo=cloudflare&logoColor=white)
 ![Checkov](https://img.shields.io/badge/scan-Checkov-6E40C9)
 ![Trivy](https://img.shields.io/badge/scan-Trivy-1904DA?logo=aqua&logoColor=white)
 ![gitleaks](https://img.shields.io/badge/secrets-gitleaks-E05D44)

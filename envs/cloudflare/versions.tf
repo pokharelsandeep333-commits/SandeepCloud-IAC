@@ -5,7 +5,7 @@ terraform {
   required_providers {
     cloudflare = {
       source = "cloudflare/cloudflare"
-      # 5.27.x: the newest release at least two weeks old on 2026-10-26
+      # 5.29.x since 2026-12-11 (Dependabot PR #53, plan: No changes.); Dependabot proposes later bumps
       version = "~> 5.29.0"
     }
   }
