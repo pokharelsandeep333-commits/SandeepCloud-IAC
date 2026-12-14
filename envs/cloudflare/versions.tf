@@ -6,7 +6,7 @@ terraform {
     cloudflare = {
       source = "cloudflare/cloudflare"
       # 5.29.x since 2026-12-11 (Dependabot PR #53, plan: No changes.); Dependabot proposes later bumps
-      version = "~> 5.29.0"
+      version = "~> 5.30.0"
     }
   }
 }
