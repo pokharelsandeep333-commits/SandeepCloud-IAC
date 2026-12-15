@@ -5,7 +5,8 @@ terraform {
   required_providers {
     cloudflare = {
       source = "cloudflare/cloudflare"
-      # 5.29.x since 2026-12-11 (Dependabot PR #53, plan: No changes.); Dependabot proposes later bumps
+      # Pinned to one minor release. Dependabot opens each bump as a PR; merge it only after
+      # a `terraform plan` on that branch says "No changes." (the lock file holds the exact version).
       version = "~> 5.30.0"
     }
   }
