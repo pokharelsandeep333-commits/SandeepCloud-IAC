@@ -9,7 +9,9 @@ x-hardening: &hardening
 services:
   nextcloud:
     <<: *hardening
-    image: nextcloud:35-apache          # pinned major; was :latest
+    # Pinned to version + digest since 2026-12-18 (PHP 8.5.14 security release: two Apache-module
+    # memory bugs, CVE-2026-151113 and CVE-2026-150630). Dependabot bumps patch releases and rebuilds.
+    image: nextcloud:35.0.4-apache@sha256:96cdc543cdb9f211d6fbd68fc0fdc81e002fe796f053f20b4b36d8d89591be60
     container_name: sandeepcloud_nextcloud_1
     pids_limit: 300
     mem_limit: 512m
