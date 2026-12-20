@@ -16,6 +16,9 @@ die() {
   exit 1
 }
 [ "$(id -u)" -eq 0 ] || die "run as root (sudo)"
+# A drill copy must never join the production tunnel: a replica takes live traffic even
+# without a DNS change (restore.sh --drill leaves this marker and masks the service)
+[ ! -e /var/lib/sandeepcloud-provision/drill ] || die "this is a fire-drill server: it must not join the production tunnel"
 command -v cloudflared >/dev/null || die "cloudflared isn't installed (bootstrap.sh installs it)"
 [ -f /etc/systemd/system/cloudflared-tunnel.service ] || die "cloudflared-tunnel.service is missing (bootstrap.sh installs it)"
 
