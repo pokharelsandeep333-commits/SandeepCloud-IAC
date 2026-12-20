@@ -1,12 +1,69 @@
 #!/bin/bash
-# Stop the backup if last night's MariaDB dump is missing or stale, rather than
-# backing up an old one without noticing. The dump is made by
-# /usr/local/sbin/nextcloud-db-dump.sh at 05:30 UTC (server/sandeepcloud/).
+# Stop the backup unless the expected nightly MariaDB dump is there and whole,
+# so a green backup never carries a missing, empty, stale, future-dated or
+# corrupt dump. The dump is made by /usr/local/sbin/nextcloud-db-dump.sh at
+# 05:30 UTC as nextcloud-<UTC date>.sql.gz (server/sandeepcloud/).
+#
+# Checks, in order:
+#   1. the file for the expected UTC day exists and is not empty
+#   2. its mtime falls on that day and is not in the future
+#   3. the gzip stream is intact (CRC and length)
+#   4. the SQL is a finished mariadb-dump of that day that includes Nextcloud
 set -euo pipefail
 
-dir=/var/backups/nextcloud
-newest=$(find "$dir" -maxdepth 1 -name 'nextcloud-*.sql.gz' -mmin -1560 -print -quit)
-if [ -z "$newest" ]; then
-  echo "no DB dump newer than 26 hours in $dir" >&2
+dir="${DUMP_DIR:-/var/backups/nextcloud}" # overridable for tests only
+now="${CHECK_NOW:-$(date -u +%s)}"        # overridable for tests only
+due_after=$((6 * 3600))                   # today's dump counts as due from 06:00 UTC
+skew=300                                  # clock skew allowed before "future-dated"
+required_tables="oc_filecache oc_users"   # Nextcloud core tables (prefix oc_)
+
+fail() {
+  echo "DB dump check failed: $*" >&2
   exit 1
+}
+
+# Which dump: today's once it is due, otherwise yesterday's. A timer caught up
+# by Persistent=true between midnight and 06:00 UTC lands in the second case.
+today_start=$((now - now % 86400))
+if ((now - today_start >= due_after)); then
+  day_start=$today_start
+else
+  day_start=$((today_start - 86400))
 fi
+day=$(date -u -d "@$day_start" +%F)
+file="$dir/nextcloud-$day.sql.gz"
+
+[ -f "$file" ] || fail "missing $file"
+[ -s "$file" ] || fail "empty file $file"
+
+mtime=$(stat -c %Y -- "$file")
+((mtime >= day_start)) || fail "stale: $file was last written before $day"
+((mtime <= now + skew)) || fail "future-dated: $file has an mtime after now"
+
+gzip -t -- "$file" 2>/dev/null || fail "corrupt or truncated gzip stream in $file"
+
+# One pass over the SQL. mariadb-dump writes its "-- MariaDB dump" banner in the
+# first lines and "-- Dump completed on <date>" as the very last line, only when
+# it finished. The dump runs in a UTC container, so that date must be $day.
+gzip -dc -- "$file" | awk -v day="$day" -v need="$required_tables" '
+  NR <= 5 && /^-- MariaDB dump/ { banner = 1 }
+  /^CREATE TABLE `/ {
+    name = $3
+    gsub(/`/, "", name)
+    seen[name] = 1
+  }
+  { last = $0 }
+  END {
+    if (!banner) { print "no mariadb-dump banner"; exit 1 }
+    if (index(last, "-- Dump completed on " day) != 1) {
+      print "dump did not finish on " day " (last line: " substr(last, 1, 60) ")"
+      exit 1
+    }
+    n = split(need, t, " ")
+    for (i = 1; i <= n; i++) {
+      if (!(t[i] in seen)) { print "table " t[i] " is not in the dump"; exit 1 }
+    }
+  }
+' >&2 || fail "$file is not a complete Nextcloud dump"
+
+echo "DB dump check passed: $file"

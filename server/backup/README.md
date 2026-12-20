@@ -13,7 +13,7 @@ Both also keep the Wazuh agent's identity and config (`client.keys`, `ossec.conf
 
 The full lists are [`sandeepcloud.include`](sandeepcloud.include), [`sandeepcloud.exclude`](sandeepcloud.exclude) and [`adblocker.include`](adblocker.include).
 
-MariaDB goes in as a logical dump, not live data files. The dump already exists: `nextcloud-db-dump.sh` runs at 05:30 UTC and keeps 7 days in `/var/backups/nextcloud` (copied in [`../sandeepcloud/`](../sandeepcloud/)). The backup runs at 06:15 UTC, and a pre-backup check stops it if no dump is newer than 26 hours.
+MariaDB goes in as a logical dump, not live data files. The dump already exists: `nextcloud-db-dump.sh` runs at 05:30 UTC and keeps 7 days in `/var/backups/nextcloud` (copied in [`../sandeepcloud/`](../sandeepcloud/)). The backup runs at 06:15 UTC, and a pre-backup check stops it unless the expected dump (today's from 06:00 UTC, yesterday's before that) is there, was written that day, is not future-dated, passes `gzip -t`, and is a finished `mariadb-dump` of that day that includes Nextcloud's `oc_filecache` and `oc_users` tables. An empty, stale, truncated or renamed old dump fails the run, and the run pushes `down` to Uptime Kuma.
 
 ## 📁 Files
 
@@ -22,7 +22,7 @@ MariaDB goes in as a logical dump, not live data files. The dump already exists:
 | `install.sh` | run once per server | Installs restic 0.19.1 (SHA-256-checked), the scripts, the units and the credential templates. Never overwrites filled-in credentials |
 | `backup.sh` | `/usr/local/sbin/restic-backup` | One run to one target: checks, backup, prune (R2 only), `restic check`, Uptime Kuma push |
 | `restic-target.sh` | `/usr/local/sbin/restic-target` | Any restic command with a target's credentials loaded: `restic-target r2 snapshots` |
-| `hooks/sandeepcloud/10-check-db-dump` | `/etc/restic/pre-backup.d/` | Fails the run if last night's DB dump is missing |
+| `hooks/sandeepcloud/10-check-db-dump` | `/etc/restic/pre-backup.d/` | Fails the run unless the expected DB dump is present, current and complete |
 | `restic-backup@.service` | `/etc/systemd/system/` | The run itself, as `restic-backup@r2` or `restic-backup@homelab` |
 | `restic-backup-r2.timer` | `/etc/systemd/system/` | Daily, 06:15 UTC |
 | `restic-backup-homelab.timer` | `/etc/systemd/system/` | Sundays, 07:00 UTC |
