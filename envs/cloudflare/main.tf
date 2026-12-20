@@ -56,6 +56,19 @@ locals {
       content = "\"v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s; rua=mailto:${var.dmarc_rua}\""
     }
 
+    # --- Resend sending domain support.<zone> (added 2026-12-20; ShiftSentry auth mail + Nextcloud) ---
+    # Send-only: no MX on support. itself. DKIM signs as support.<zone>, which DMARC's strict
+    # alignment needs (From must be @support.<zone>). The send. records are the bounce
+    # (Return-Path) domain; rsend. is Resend's Forge CNAME. All DNS-only.
+    resend_support_dkim = {
+      name    = "resend._domainkey.support.${local.zone}"
+      type    = "TXT"
+      content = "\"p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDAaRTmGmbRmoRjr6j6anfe6EMr9/BSDR14yde7SuTnIEdzmvO3Dd8pze8FVjz7Quu0LcTQke+vACo+UYd3ILR34KN9LnfGtWlsU1xcevLilUVXhgxGWYj6XS+8iW2eos6CkoTRPlgP3SCnOj2guiKiTk8P6WftfPEo3bdi4BYwkwIDAQAB\""
+    }
+    resend_support_bounce_mx  = { name = "send.support.${local.zone}", type = "MX", content = "feedback-smtp.us-east-1.amazonses.com", priority = 10 }
+    resend_support_bounce_spf = { name = "send.support.${local.zone}", type = "TXT", content = "\"v=spf1 include:amazonses.com ~all\"" }
+    resend_support_forge      = { name = "rsend.support.${local.zone}", type = "CNAME", content = "send.forge.rmta.net" }
+
     # --- Google Search Console ownership ---
     google_verification = {
       name    = local.zone

@@ -22,6 +22,18 @@ services:
       - MYSQL_DATABASE=${MYSQL_DATABASE}
       - MYSQL_USER=${MYSQL_USER}
       - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      # Outgoing mail through Resend since 2026-12-20 (was Gmail SMTP with an app password).
+      # The image's smtp.config.php reads these; they override the mail_* keys in config.php,
+      # so mail is no longer set in the web UI. The key is a sending-only Resend API key,
+      # read from the secret below (root:33, 0640, so www-data can read it).
+      - SMTP_HOST=smtp.resend.com
+      - SMTP_SECURE=ssl
+      - SMTP_PORT=465
+      - SMTP_NAME=resend
+      - SMTP_PASSWORD_FILE=/run/secrets/resend_smtp_password
+      - MAIL_FROM_ADDRESS=no-reply
+      - MAIL_DOMAIN=support.sandeeppokharel.com.np   # Resend sending domain; DMARC needs this exact From domain
+    secrets: [resend_smtp_password]
     networks: [frontend, backend]
     depends_on:
       - db
@@ -210,6 +222,10 @@ services:
       timeout: 5s
       start_period: 20s
       retries: 3
+
+secrets:
+  resend_smtp_password:
+    file: /home/ubuntu/sandeepcloud/secrets/resend_smtp_password   # not in git; in the encrypted backup
 
 networks:
   portfolio_proxy: {}

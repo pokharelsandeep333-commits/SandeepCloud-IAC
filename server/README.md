@@ -45,6 +45,7 @@ What runs **inside** the two servers. Terraform builds the instances; these file
 | `/home/ubuntu/Molecular-Zettelkasten/ec2-deployment/.env` | `/etc/nginx/adguard-admin-allow.conf` (home IP) |
 | `/home/ubuntu/ShiftSentry/.env.production` | `/etc/letsencrypt/` (cert for `dns.`; can be reissued) |
 | `/home/ubuntu/sandeepcloud/watchtower/config/` (registry login) | |
+| `/home/ubuntu/sandeepcloud/secrets/resend_smtp_password` (Nextcloud's sending-only Resend key; root:33, 0640) | |
 | `/etc/ssl/cloudflare/origin-key.pem` + `origin.pem` (Cloudflare origin cert) | |
 | Docker volumes `sandeepcloud_data` (Nextcloud files) and `sandeepcloud_db_data` (MariaDB) | |
 | `/home/ubuntu/uptime-kuma/data/` | |
