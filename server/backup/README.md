@@ -22,6 +22,7 @@ MariaDB goes in as a logical dump, not live data files. The dump already exists:
 | `install.sh` | run once per server | Installs restic 0.19.1 (SHA-256-checked), the scripts, the units and the credential templates. Never overwrites filled-in credentials |
 | `backup.sh` | `/usr/local/sbin/restic-backup` | One run to one target: checks, backup, prune (R2 only), `restic check`, Uptime Kuma push |
 | `restic-target.sh` | `/usr/local/sbin/restic-target` | Any restic command with a target's credentials loaded: `restic-target r2 snapshots` |
+| `test-db-import.sh` | not installed: run from the repo clone | Proves a dump restores: imports it into a throwaway MariaDB (no network, 512 MB, removed after) and compares tables, row counts, schema version and key checksums with live. Prints no row contents |
 | `hooks/sandeepcloud/10-check-db-dump` | `/etc/restic/pre-backup.d/` | Fails the run unless the expected DB dump is present, current and complete |
 | `restic-backup@.service` | `/etc/systemd/system/` | The run itself, as `restic-backup@r2` or `restic-backup@homelab` |
 | `restic-backup-r2.timer` | `/etc/systemd/system/` | Daily, 06:15 UTC |
@@ -92,6 +93,16 @@ sudo restic-target r2 restore latest --host sandeepcloud --target /tmp/restore-t
 sudo restic-target r2 restore latest --host sandeepcloud --target /                   # then for real
 gunzip -c /var/backups/nextcloud/nextcloud-<DATE>.sql.gz | docker exec -i sandeepcloud_db_1 sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mariadb -uroot'
 ```
+
+To prove a dump restores without touching the live database:
+
+```bash
+sudo ~/SandeepCloud-IAC/server/backup/test-db-import.sh                       # newest dump, compared with live
+sudo ~/SandeepCloud-IAC/server/backup/test-db-import.sh /path/to/nextcloud-<DATE>.sql.gz
+sudo LIVE_DB= ~/SandeepCloud-IAC/server/backup/test-db-import.sh               # rebuilt server: no comparison
+```
+
+It exits 0 when the dump imports with no errors and every table comes back. Differences from live are listed, not failed, because live keeps changing after the 05:30 dump.
 
 For a whole new server, [`../provision/restore.sh`](../provision/README.md) does all of this in order. The full rebuild order (Terraform, cloud-init, restore, DNS) goes in `docs/RUNBOOK-migrate.md`.
 
