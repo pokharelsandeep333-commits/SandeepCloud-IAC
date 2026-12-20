@@ -7,6 +7,7 @@ Builds a server from nothing on any cloud that ships an Ubuntu 24.04 or 26.04 im
 | [`cloud-init.yaml.tftpl`](cloud-init.yaml.tftpl) → [`bootstrap.sh`](bootstrap.sh) | The cloud, on first boot | **No** | User `ubuntu` (uid 1000), packages, Docker, Tailscale, the Wazuh agent (4.14.11, held, off), restic and the backup units, `cloudflared` and its unit on SandeepCloud (off), and the host hardening from [`../sandeepcloud/host/`](../sandeepcloud/host/) or [`../adblocker/host/`](../adblocker/host/) |
 | [`restore.sh`](restore.sh) | Sandeep, by hand, as root | Typed in at run time | Joins Tailscale, restores the backup, starts the apps, turns on the Wazuh agent and the backup timers |
 | [`tunnel-up.sh`](tunnel-up.sh) | Sandeep, by hand, as root, only on a host with no public IP | Typed in at run time | Stores the Cloudflare Tunnel token root-only and starts [`cloudflared-tunnel.service`](cloudflared-tunnel.service), which reads it as a systemd credential |
+| [`drill-egress.sh`](drill-egress.sh) + [`sandeepcloud-drill-egress.service`](sandeepcloud-drill-egress.service) | `restore.sh --drill` only | No | Blocks every connection from Docker containers to outside the host, re-applied at each boot before Docker starts. Never installed on the live server |
 
 `bootstrap.sh` also runs [`docker-listener.sh`](docker-listener.sh), which builds `/opt/wazuh-docker-venv` with the Python Docker library ([hash-pinned](docker-listener-requirements.txt)) and points the agent's `DockerListener` at it. Without it the `docker-listener` wodle in the restored `ossec.conf` runs but sees nothing (as on the homelab VM from 2026-10-28 to 2026-11-02). An agent upgrade puts the system Python back, so **run `sudo server/provision/docker-listener.sh` after every Wazuh agent upgrade**.
 
@@ -61,9 +62,29 @@ Every one of them needs the same `ignore_changes = [user_data]` (or its equivale
 6. **Wazuh agent:** starts with the restored `client.keys`, so it keeps its agent ID. Skipped with `--drill`.
 7. **Backups:** the nightly R2 timer, and the homelab timer once `/etc/restic/homelab.env` is filled in. Skipped with `--drill`.
 
+## 🧯 Fire drill (`--drill`)
+
+A drill restores onto a **fresh VM while the live server keeps running**, so the copy must not do anything the live one does. Before 2026-12-20 the drill restored the cron jobs and started every app, Kuma and the Kuma Serve routes; only Wazuh and the backup timers were skipped (DR audit finding 2). Now `--drill` also:
+
+| Risk | Control |
+|---|---|
+| Real mail (Resend), Supabase, Portfolio or wiki API calls, image pulls, pushes to the live Kuma | `drill-egress.sh`: containers can't open connections outside the host's Docker networks. Replies to inbound tests still work. Images are pulled first. Applied before Docker at boot (the unit is `RequiredBy=docker.service`, so if it fails Docker doesn't start) and again after every Docker start. `restore.sh` stops if a live test from the Nextcloud container gets out |
+| Wiki sync pushing to the live Kuma, Nextcloud cron sending notifications | The restored `ubuntu` crontab is parked in `/var/lib/sandeepcloud-provision/drill-parked/` |
+| Watchtower pulling and restarting images | Not started (`--scale watchtower=0`) |
+| Uptime Kuma checking the live sites and paging Discord | Not started, and no `tailscale serve` routes. Its data is restored for checking by hand |
+| A replica of the production tunnel taking live traffic (even with no DNS change) | `cloudflared-tunnel.service` masked; `tunnel-up.sh` refuses to run on a host with the drill marker |
+| Clashing with the live Tailscale node | Joins as `<host>-drill`; refuses to run on the node named `<host>` |
+| Writing to the backup repository | restic runs with `--no-lock`, so give the drill a **read-only R2 token**. Backup timers stay off |
+| Leftovers from an earlier attempt | Refuses to run if Docker volumes or `/home/ubuntu/sandeepcloud` already exist (also for a real restore) |
+| Wazuh agent identity | Left off, as before |
+
+After the restore: **reboot once** and run `sudo sandeepcloud-drill-egress status` (it must print `OK`), test the sites over the tailnet with `curl --resolve`, then **delete the VM and its Tailscale node**. Mail can't be tested with egress blocked; a local mail sink is a later addition.
+
+Still by hand, and recommended: a Tailscale auth key with a drill tag that the policy doesn't let reach the homelab's Wazuh and restic ports (a policy edit, Sandeep's). The Ad-Blocker drill gets the Tailscale name, `--no-lock` and the marker, not the egress block (it's dark, and AdGuard needs upstream DNS).
+
 ## 🧭 Choices and limits
 
-- **Only tested by reading so far.** The first real run is the fire drill (Phase 6). Expect fixes there.
+- **Only tested by reading so far.** The first real run is the fire drill (Phase 6). Expect fixes there. The drill's egress block (2026-12-20) was tested on the live VM's Docker 29 with a copy scoped to one throwaway bridge: container egress dropped (`1.1.1.1`, `smtp.resend.com`), container-to-container and an inbound request over the tailnet still worked, `apply` is idempotent, and the live containers were unaffected. The rest of `--drill` is syntax-checked only; the first full drill is its real test.
 - **The repo is cloned at `repo_ref`.** Pin a commit SHA in Terraform, so a rebuild next month runs the same scripts as the drill did.
 - **Package versions float** (Docker, Tailscale, nginx, cloudflared come from the Ubuntu and vendor repos). Only the Wazuh agent is pinned, because it must match the manager. The apt signing keys are pinned by fingerprint.
 - **`cloudflared` is installed on every SandeepCloud host but stays off** unless `tunnel-up.sh` runs. A host with a public IP never needs it. The token isn't in the backup, so a rebuild asks for it again.

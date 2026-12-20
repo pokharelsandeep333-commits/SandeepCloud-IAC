@@ -2,8 +2,17 @@
 # Bring a freshly bootstrapped server back from its restic backup. Run by hand, as root:
 #   restore.sh [--drill] sandeepcloud|adblocker [SNAPSHOT]      (SNAPSHOT defaults to latest)
 #
-# --drill: the old server is still running (fire drill). Skips what would clash with it: the
-# Wazuh agent (same identity) and the backup timers (same repository and host name).
+# --drill: the old server is still running (fire drill). The copy must not do production work:
+#   - Docker containers can't reach anything outside this host (drill-egress.sh, re-applied at
+#     every boot), so no mail, no Supabase/Resend/API calls, no image pulls, no Kuma pushes.
+#     Images are pulled first, before the block goes on.
+#   - The restored ubuntu crontab (wiki sync, Nextcloud cron) is parked, Watchtower and Uptime
+#     Kuma don't start, and nothing is published with tailscale serve.
+#   - Tailscale joins as <host>-drill; the Cloudflare Tunnel service is masked and tunnel-up.sh
+#     refuses to run (marker /var/lib/sandeepcloud-provision/drill).
+#   - restic runs with --no-lock, so a read-only R2 token is enough.
+#   - The Wazuh agent (same identity) and the backup timers (same repository) stay off.
+# Use a fresh VM for a drill, never the live server; delete it and its Tailscale node after.
 #
 # First fill in what the backup can't hold (server/backup/README.md, "Setting it up"):
 #   /etc/restic/r2.env      the R2 repository URL and the bucket-scoped token
@@ -23,6 +32,12 @@ if [ "${1:-}" = --drill ]; then
 fi
 host="${1:-}"
 snap="${2:-latest}"
+# restic: read-only in a drill (no lock files in the repository)
+rt=(restic-target r2)
+if [ "$drill" = yes ]; then
+  rt+=(--no-lock)
+fi
+marker_dir=/var/lib/sandeepcloud-provision
 case "$host" in
   sandeepcloud | adblocker) ;;
   *)
@@ -52,7 +67,15 @@ if placeholders /etc/restic/r2.env; then
 fi
 [ -s /etc/restic/password ] || die "/etc/restic/password is missing or empty"
 [ -z "$(docker ps -q)" ] || die "containers are already running: this is for an empty server only"
-restic-target r2 snapshots --host "$host" --latest 1
+# A fresh target: leftovers from an earlier run would mix with the restore
+[ -z "$(docker volume ls -q)" ] || die "Docker volumes already exist (docker volume ls): start from a fresh server"
+[ ! -e /home/ubuntu/sandeepcloud/docker-compose.yml ] || die "/home/ubuntu/sandeepcloud is already there: start from a fresh server"
+if [ "$drill" = yes ]; then
+  me="$(tailscale status --self --peers=false 2>/dev/null | awk 'NR == 1 { print $2 }')"
+  [ "$me" != "$host" ] || die "this machine is the live $host Tailscale node: a drill needs a separate VM"
+  touch "$marker_dir/drill"
+fi
+"${rt[@]}" snapshots --host "$host" --latest 1
 echo "Restoring snapshot '$snap' of $host (drill: $drill)."
 
 # --- Tailscale: join as tag:server, with the key read from a file that is removed afterwards ---
@@ -66,7 +89,11 @@ else
   echo
   printf '%s' "$key" >"$keyfile"
   unset key
-  tailscale up --auth-key="file:$keyfile" --hostname="$host" --advertise-tags=tag:server \
+  ts_name="$host"
+  if [ "$drill" = yes ]; then
+    ts_name="$host-drill"
+  fi
+  tailscale up --auth-key="file:$keyfile" --hostname="$ts_name" --advertise-tags=tag:server \
     --accept-dns=false --ssh
   rm -f "$keyfile"
 fi
@@ -81,7 +108,7 @@ ak_built="$(mktemp -p /run)"
 if [ -f "$ak" ]; then
   cp "$ak" "$ak_built"
 fi
-restic-target r2 restore "$snap" --host "$host" --target / --exclude /var/lib/docker/volumes
+"${rt[@]}" restore "$snap" --host "$host" --target / --exclude /var/lib/docker/volumes
 if [ -s "$ak_built" ] && [ -f "$ak" ]; then
   awk 'NF && !seen[$0]++' "$ak" "$ak_built" >"$ak.new"
   install -m 0600 -o ubuntu -g ubuntu "$ak.new" "$ak"
@@ -112,6 +139,12 @@ case "$host" in
   sandeepcloud)
     chown ubuntu:crontab /var/spool/cron/crontabs/ubuntu
     chmod 0600 /var/spool/cron/crontabs/ubuntu
+    if [ "$drill" = yes ]; then
+      # The wiki sync pushes to the live Uptime Kuma and Nextcloud's cron sends mail: park both
+      install -d -m 0700 "$marker_dir/drill-parked"
+      mv /var/spool/cron/crontabs/ubuntu "$marker_dir/drill-parked/crontab-ubuntu"
+      echo "drill: ubuntu's crontab parked in $marker_dir/drill-parked/"
+    fi
     chgrp docker /home/ubuntu/sandeepcloud
     # The backup holds the old server's nginx.conf; the repo's copy is the same file plus the
     # tunnel's trusted proxy range, so it goes in before nginx starts
@@ -135,8 +168,20 @@ case "$host" in
     else
       docker compose pull --quiet
     fi
+    if [ "$drill" = yes ]; then
+      step "Drill: block container egress (images are pulled, so nothing needs the internet now)"
+      install -m 0755 -o root -g root "$repo/server/provision/drill-egress.sh" /usr/local/sbin/sandeepcloud-drill-egress
+      install -m 0644 -o root -g root "$repo/server/provision/sandeepcloud-drill-egress.service" /etc/systemd/system/
+      install -d -m 0755 /etc/systemd/system/docker.service.d
+      printf '[Service]\nExecStartPost=/usr/local/sbin/sandeepcloud-drill-egress apply\n' \
+        >/etc/systemd/system/docker.service.d/sandeepcloud-drill-egress.conf
+      systemctl daemon-reload
+      systemctl enable --now sandeepcloud-drill-egress.service
+      systemctl disable --now cloudflared-tunnel.service 2>/dev/null || true
+      systemctl mask cloudflared-tunnel.service
+    fi
     docker compose create
-    restic-target r2 restore "$snap" --host "$host" --target / \
+    "${rt[@]}" restore "$snap" --host "$host" --target / \
       --include /var/lib/docker/volumes/sandeepcloud_sandeepcloud_data
 
     docker compose up -d db redis
@@ -164,7 +209,12 @@ done | MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb -uroot
 EOF
     docker exec sandeepcloud_db_1 healthcheck.sh --connect --innodb_initialized ||
       die "MariaDB's healthcheck still fails after the import"
-    docker compose up -d
+    if [ "$drill" = yes ]; then
+      docker compose up -d --scale watchtower=0 # it would pull and restart images
+      sandeepcloud-drill-egress status || die "the drill's egress block isn't working: stop here and tear down"
+    else
+      docker compose up -d
+    fi
     # The restored config.php names the old server's proxy network. Point it at Docker's pool
     # (daemon.json). Apache's remoteip in the image already trusts 10.0.0.0/8, so this is tidy-up
     for _ in $(seq 60); do
@@ -175,10 +225,15 @@ EOF
       --value=10.204.0.0/16
 
     step "Uptime Kuma"
-    docker compose -f /home/ubuntu/uptime-kuma/docker-compose.yml up -d
-    tailscale serve --bg --tcp=3001 tcp://localhost:3001
-    # HTTPS with the tailnet's *.ts.net certificate (2026-11-22). 3001 stays for the homelab watcher's push URL.
-    tailscale serve --bg --https=3443 http://localhost:3001
+    if [ "$drill" = yes ]; then
+      # It would check the live sites and page Discord. Its files are restored; check them by hand
+      echo "drill: not started (data restored in /home/ubuntu/uptime-kuma/data)"
+    else
+      docker compose -f /home/ubuntu/uptime-kuma/docker-compose.yml up -d
+      tailscale serve --bg --tcp=3001 tcp://localhost:3001
+      # HTTPS with the tailnet's *.ts.net certificate (2026-11-22). 3001 stays for the homelab watcher's push URL.
+      tailscale serve --bg --https=3443 http://localhost:3001
+    fi
     ;;
 
   adblocker)
@@ -227,9 +282,12 @@ docker ps --format 'table {{.Names}}\t{{.Status}}'
 if [ "$drill" = yes ]; then
   cat <<EOF
 
-Drill restore of $host done. DNS still points at the live server, so test this one directly:
-  curl -sk --resolve <SITE>:443:<THIS_PUBLIC_IP> https://<SITE>/   (or from the tailnet)
-Then tear it down, and delete its Tailscale node ($host-1 or similar).
+Drill restore of $host done. It has no way out: containers can't reach the internet, cron is
+parked, Kuma, Watchtower, Wazuh and the backup timers are off, and the tunnel is masked.
+DNS still points at the live server, so test this copy over the tailnet:
+  curl -sk --resolve <SITE>:443:$(tailscale ip -4 2>/dev/null | head -1) https://<SITE>/
+Reboot once and run: sudo sandeepcloud-drill-egress status   (the block must survive it)
+Never run tunnel-up.sh here. When done, delete this VM and its Tailscale node ($host-drill).
 EOF
   exit 0
 fi

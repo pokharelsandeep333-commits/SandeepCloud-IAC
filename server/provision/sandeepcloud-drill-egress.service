@@ -1,0 +1,16 @@
+# Fire drill only: block container egress before Docker starts any container.
+# Installed and enabled by restore.sh --drill (never on the live server); see drill-egress.sh.
+[Unit]
+Description=SandeepCloud fire drill: block Docker container egress
+Before=docker.service
+DefaultDependencies=no
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/sandeepcloud-drill-egress apply
+
+[Install]
+WantedBy=multi-user.target
+RequiredBy=docker.service
