@@ -10,11 +10,13 @@ locals {
   # --- SandeepCloud (proxied; nginx serves the Cloudflare origin certificate) ---
   # The hostnames nginx serves. www is a CNAME to the apex, so it follows the apex
   # either way, but the tunnel still needs a route for it.
+  # Since the 2026-12 domain cutover the apex is the portfolio and Nextcloud is drive.
+  # portfolio. was retired with no redirect (Sandeep's decision, 2026-12-21).
   sandeepcloud_hosts = {
-    apex      = local.zone
-    portfolio = "portfolio.${local.zone}"
-    wiki      = "wiki.${local.zone}"
-    sentry    = "sentry.${local.zone}"
+    apex   = local.zone
+    drive  = "drive.${local.zone}"
+    wiki   = "wiki.${local.zone}"
+    sentry = "sentry.${local.zone}"
   }
 
   sandeepcloud_target = var.sandeepcloud_origin == "tunnel" ? {

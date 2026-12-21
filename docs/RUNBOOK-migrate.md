@@ -34,7 +34,7 @@ Each server can move alone. Run the steps once per server, or both side by side.
 
 | Server | Sites | Cloudflare record | Data restored (from R2) |
 |---|---|---|---|
-| **SandeepCloud** | `sandeeppokharel.com.np` + `www.` (Nextcloud), `portfolio.`, `wiki.`, `sentry.` (ShiftSentry) | 4 A records (apex, `portfolio`, `wiki`, `sentry`), **proxied**. `www` is a CNAME to the apex and follows it. SSL mode is Full (strict), so nginx must serve the Cloudflare origin certificate (expires 2041) | ~1 GB: Nextcloud files, MariaDB dump, every `.env`, origin cert, Watchtower's registry login, Uptime Kuma, `~/.ssh`, cron jobs, Wazuh agent identity |
+| **SandeepCloud** | `sandeeppokharel.com.np` + `www.` (portfolio; www redirects to the apex), `drive.` (Nextcloud), `wiki.`, `sentry.` (ShiftSentry) | 4 A records (apex, `drive`, `wiki`, `sentry`), **proxied**. `www` is a CNAME to the apex and follows it. SSL mode is Full (strict), so nginx must serve the Cloudflare origin certificate (expires 2041) | ~1 GB: Nextcloud files, MariaDB dump, every `.env`, origin cert, Watchtower's registry login, Uptime Kuma, `~/.ssh`, cron jobs, Wazuh agent identity |
 | **Ad-Blocker** | `dns.sandeeppokharel.com.np` (public DoH) | 1 A record, **DNS-only** (grey cloud), TTL Auto (300 s). It serves its own Let's Encrypt certificate | ~5 MB: AdGuard config and stats, the dashboard allowlist, `/etc/letsencrypt`, `~/.ssh`, Wazuh agent identity |
 
 The full lists: [`server/backup/sandeepcloud.include`](../server/backup/sandeepcloud.include), [`server/backup/adblocker.include`](../server/backup/adblocker.include).
@@ -241,7 +241,7 @@ docker ps --format 'table {{.Names}}\t{{.Status}}'      # all up, db and nextclo
 Its firewall lets only Cloudflare in (🏠: it has no public IP at all), so test it **over the tailnet**, from the laptop, with its new Tailscale IP:
 
 ```bash
-for h in sandeeppokharel.com.np www.sandeeppokharel.com.np portfolio.sandeeppokharel.com.np wiki.sandeeppokharel.com.np sentry.sandeeppokharel.com.np; do
+for h in sandeeppokharel.com.np www.sandeeppokharel.com.np drive.sandeeppokharel.com.np wiki.sandeeppokharel.com.np sentry.sandeeppokharel.com.np; do
   curl -sk -o /dev/null -w "%{http_code}  $h\n" --resolve "$h:443:<NEW_TAILSCALE_IP>" "https://$h/"
 done
 ```
@@ -265,7 +265,7 @@ Expect `200 application/dns-message`. The certificate check passes without `-k`,
 One variable per server, in `envs/cloudflare/terraform.tfvars`. Moving only one server? Change only its line.
 
 ```hcl
-sandeepcloud_ip = "<NEW_SANDEEPCLOUD_IP>"   # the apex, portfolio, wiki and sentry (proxied)
+sandeepcloud_ip = "<NEW_SANDEEPCLOUD_IP>"   # the apex, drive, wiki and sentry (proxied)
 adblocker_ip    = "<NEW_ADBLOCKER_IP>"      # dns. (DNS-only)
 ```
 
@@ -276,11 +276,11 @@ terraform plan -out tfplan
 ```
 
 **Read the plan before applying.** Paste it for review. It should be **in-place updates of `content` only**:
-- SandeepCloud: exactly 4 (`apex`, `portfolio`, `wiki`, `sentry`). `www` is a CNAME to the apex, so it doesn't change.
+- SandeepCloud: exactly 4 (`apex`, `drive`, `wiki`, `sentry`). `www` is a CNAME to the apex, so it doesn't change.
 - Ad-Blocker: exactly 1 (`dns`).
 - `Plan: 0 to add, 4 (or 1, or 5) to change, 0 to destroy.` No `-/+`, no email record, no routing rule. The server records have no `prevent_destroy` (the tunnel switch has to replace them), so a stray replacement would run: stop at any `-/+`. The email records keep `prevent_destroy`.
 
-🏠 **homelab:** there's no IP to set. This is the tunnel's **second apply**: with `sandeepcloud_origin = "tunnel"` already in tfvars and the tunnel **Healthy**, a full `terraform plan -out tfplan`. Expect **`4 to add, 0 to change, 4 to destroy`**: the apex, `portfolio`, `wiki` and `sentry` go from A records to proxied CNAMEs to `<tunnel-id>.cfargotunnel.com` (the provider can't change a record's type in place). `www` doesn't change, and nothing else may appear. Read the 4 replacements out loud, then apply.
+🏠 **homelab:** there's no IP to set. This is the tunnel's **second apply**: with `sandeepcloud_origin = "tunnel"` already in tfvars and the tunnel **Healthy**, a full `terraform plan -out tfplan`. Expect **`4 to add, 0 to change, 4 to destroy`**: the apex, `drive`, `wiki` and `sentry` go from A records to proxied CNAMEs to `<tunnel-id>.cfargotunnel.com` (the provider can't change a record's type in place). `www` doesn't change, and nothing else may appear. Read the 4 replacements out loud, then apply.
 
 ```powershell
 terraform apply tfplan
@@ -293,9 +293,9 @@ The proxied records switch at once, and they stay proxied. `dns.` stays DNS-only
 
 From the laptop, with normal DNS (no `--resolve`):
 
-- [ ] **Nextcloud** at `https://sandeeppokharel.com.np/`: log in, open a recent file, upload a small one and delete it.
+- [ ] **Nextcloud** at `https://drive.sandeeppokharel.com.np/`: log in, open a recent file, upload a small one and delete it.
 - [ ] Nextcloud's **admin overview** (Administration → Overview): no new warnings, background jobs ran in the last 10 minutes (the `cron.php` crontab is back).
-- [ ] **`www.`, `portfolio.`, `wiki.`** load. The wiki shows a recent change (the `sync-vault.sh` cron job pulls every minute).
+- [ ] **The apex (portfolio), `www.` (redirects to the apex) and `wiki.`** load. The wiki shows a recent change (the `sync-vault.sh` cron job pulls every minute).
 - [ ] **`sentry.`** (ShiftSentry) loads and you can sign in.
 - [ ] **DoH:** a device or browser using `https://dns.sandeeppokharel.com.np/dns-query` resolves names and blocks an ad domain. The AdGuard dashboard opens from home (the restored allowlist) and shows new queries.
 - [ ] **Watchtower** is running: `docker logs sandeepcloud_watchtower --tail 20`, with no auth errors.

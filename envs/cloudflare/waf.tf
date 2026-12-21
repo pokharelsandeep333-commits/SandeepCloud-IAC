@@ -21,7 +21,7 @@ resource "cloudflare_ruleset" "custom_firewall" {
       # Hidden files (added 2026-11-08): block any path with a segment that starts with a
       # dot (/.env, /.git/config, /app/.htpasswd), so an app that ever serves its own folder
       # can't leak secrets or source. Allowed: /.well-known/ (Nextcloud CalDAV/CardDAV
-      # redirects, certificates) and, on the Nextcloud hosts only, the file APIs
+      # redirects, certificates) and, on the Nextcloud host (drive.) only, the file APIs
       # /remote.php/ and /public.php/, where synced dot-folders like .obsidian are normal.
       # Equivalent policy to nginx
       # (server/sandeepcloud/nginx.conf). Paths are normalized before rules run, so
@@ -33,7 +33,7 @@ resource "cloudflare_ruleset" "custom_firewall" {
       expression = join(" and ", [
         "(http.request.uri.path contains \"/.\")",
         "not (http.request.uri.path eq \"/.well-known\" or starts_with(http.request.uri.path, \"/.well-known/\"))",
-        "not ((http.host in {\"${var.zone_name}\" \"www.${var.zone_name}\"}) and (starts_with(http.request.uri.path, \"/remote.php/\") or starts_with(http.request.uri.path, \"/public.php/\")))",
+        "not ((http.host eq \"${local.sandeepcloud_hosts.drive}\") and (starts_with(http.request.uri.path, \"/remote.php/\") or starts_with(http.request.uri.path, \"/public.php/\")))",
       ])
     },
   ]

@@ -8,7 +8,7 @@ The root module for the Cloudflare zone `sandeeppokharel.com.np`: all 14 DNS rec
 
 | Records | Points at | Proxied |
 |---|---|---|
-| apex, `portfolio`, `wiki`, `sentry`, `www` (CNAME to the apex) | `sandeepcloud_ip` (A records), or SandeepCloud's tunnel (CNAMEs) when `sandeepcloud_origin = "tunnel"` | yes |
+| apex, `drive`, `wiki`, `sentry`, `www` (CNAME to the apex) | `sandeepcloud_ip` (A records), or SandeepCloud's tunnel (CNAMEs) when `sandeepcloud_origin = "tunnel"` | yes |
 | `dns` (A), only while `enable_adblocker = true` | `adblocker_ip` | no: DoH clients reach nginx and its Let's Encrypt certificate directly |
 | 3 MX, SPF, DKIM (`cf2024-1`), a null-DKIM wildcard, DMARC | Cloudflare Email Routing | no |
 | Google site verification (TXT) | | no |
@@ -21,7 +21,7 @@ Plus three more account alerts in the same file (Security Insights findings, Uni
 
 Plus two protections ([`security.tf`](security.tf), added 2026-11-08): **leaked credential detection** on the zone, which the dashboard rate-limit rule "Leaked credential check" depends on (it was off, so that rule could never match), and the **tunnel health alert** below. Test the detection with Cloudflare's test password for Free plans, `CF_LEAKED_PASSWORD`, sent in a login form more than 5 times in 10 seconds: the rate-limit rule should block the 6th request.
 
-The records that point at a server (apex, `portfolio`, `wiki`, `sentry`, `dns`) have **no `prevent_destroy`**, because switching between IP and tunnel, or switching the Ad-Blocker off, has to replace or remove them. Every other record keeps it.
+The records that point at a server (apex, `drive`, `wiki`, `sentry`, `dns`) have **no `prevent_destroy`**, because switching between IP and tunnel, or switching the Ad-Blocker off, has to replace or remove them. Every other record keeps it.
 
 **Moving a server is one variable:** change `sandeepcloud_ip` or `adblocker_ip` in `terraform.tfvars`, then plan and apply. For `dns.`, set `adblocker_ttl = 60` a few minutes before the move and back to `1` (Auto) afterwards ([runbook](../../docs/RUNBOOK-migrate.md) steps 0, 7 and 9).
 
@@ -38,7 +38,7 @@ For a host with no public IP, like the homelab VM: `cloudflared` on the host con
 
 **What switching to `"tunnel"` does:**
 - creates the tunnel `sandeepcloud` (remotely managed) with a route for each of the 5 hostnames to `https://localhost:443` on the host, plus a 404 for anything else. TLS verification stays on: `cloudflared` trusts the Cloudflare Origin CA, and the SNI follows the Host header, so nginx's origin certificate checks out;
-- **replaces** the 4 A records (apex, `portfolio`, `wiki`, `sentry`) with proxied CNAMEs to `<tunnel-id>.cfargotunnel.com`. The provider can't change a record's type in place, so the plan shows `-/+` on exactly those 4 records. That's expected. `www` doesn't change.
+- **replaces** the 4 A records (apex, `drive`, `wiki`, `sentry`) with proxied CNAMEs to `<tunnel-id>.cfargotunnel.com`. The provider can't change a record's type in place, so the plan shows `-/+` on exactly those 4 records. That's expected. `www` doesn't change.
 
 Switching back to `"ip"` replaces them again and deletes the tunnel.
 
