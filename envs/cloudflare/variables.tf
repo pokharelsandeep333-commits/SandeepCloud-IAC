@@ -10,7 +10,7 @@ variable "zone_name" {
 }
 
 variable "sandeepcloud_origin" {
-  description = "How SandeepCloud is reached. \"ip\": A records to sandeepcloud_ip (a server with a public IP, as on AWS). \"tunnel\": a Cloudflare Tunnel and CNAME records to it (a host with no public IP, like the homelab VM). Switching replaces the apex, portfolio, wiki and sentry records."
+  description = "How SandeepCloud is reached. \"ip\": A records to sandeepcloud_ip (a server with a public IP, as on AWS). \"tunnel\": a Cloudflare Tunnel and CNAME records to it (a host with no public IP, like the homelab VM). Switching replaces the apex, drive, wiki and sentry records."
   type        = string
   default     = "ip"
 
@@ -21,7 +21,7 @@ variable "sandeepcloud_origin" {
 }
 
 variable "sandeepcloud_ip" {
-  description = "SandeepCloud's public IPv4, used when sandeepcloud_origin is ip. The apex, portfolio, wiki and sentry records point here (proxied). Changing it is the DNS step of a move."
+  description = "SandeepCloud's public IPv4, used when sandeepcloud_origin is ip. The apex, drive, wiki and sentry records point here (proxied). Changing it is the DNS step of a move."
   type        = string
   default     = null
 

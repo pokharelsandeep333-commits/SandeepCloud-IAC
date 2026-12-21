@@ -53,7 +53,7 @@ The tunnel has to exist before its token does, and the DNS should only move once
    sudo /home/ubuntu/SandeepCloud-IAC/server/provision/tunnel-up.sh
    ```
    It stores the token root-only, starts `cloudflared-tunnel.service`, and waits for `Registered tunnel connection`. The dashboard should show the tunnel as **Healthy**.
-3. Full plan: expect `-/+` on exactly the apex, `portfolio`, `wiki` and `sentry` records (A → CNAME). Read them out loud, then apply. Check each site in a browser.
+3. Full plan: expect `-/+` on exactly the apex, `drive`, `wiki` and `sentry` records (A → CNAME). Read them out loud, then apply. Check each site in a browser.
 
 For the real move (not a drill), follow [`docs/RUNBOOK-migrate.md`](../../../docs/RUNBOOK-migrate.md): freeze, final backup on AWS, restore without `--drill`, then the switch above.
 

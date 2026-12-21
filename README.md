@@ -42,7 +42,7 @@ flowchart TB
     gh([GitHub Actions]) -->|push images| hub[(Docker Hub)]
 
     subgraph cf["☁️ Cloudflare · zone in Terraform"]
-        edge["Edge: proxy + DNS<br/>apex · www · portfolio · wiki · sentry"]
+        edge["Edge: proxy + DNS<br/>apex · www · drive · wiki · sentry"]
         r2[("🪣 R2<br/>restic backups (SandeepCloud + the dark Ad-Blocker)<br/>+ Terraform state")]
     end
 
