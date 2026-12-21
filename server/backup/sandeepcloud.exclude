@@ -1,6 +1,7 @@
 # Left out of the SandeepCloud backup (restic --exclude-file): rebuilt, re-downloaded or regenerated.
 
-# Nextcloud logs (190 MB) and thumbnail previews (regenerated on demand)
+# Nextcloud logs (190 MB) and thumbnail previews (made again on demand once
+# restore.sh has cleared the old records with occ preview:cleanup)
 /var/lib/docker/volumes/sandeepcloud_sandeepcloud_data/_data/data/nextcloud.log*
 /var/lib/docker/volumes/sandeepcloud_sandeepcloud_data/_data/data/appdata_*/preview
 
