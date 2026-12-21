@@ -223,6 +223,10 @@ EOF
     done
     docker exec -u www-data sandeepcloud_nextcloud_1 php occ config:system:set trusted_proxies 0 \
       --value=10.204.0.0/16
+    # The backup leaves the thumbnails out, but the imported database still lists them, and
+    # Nextcloud answers 500 for a listed one that isn't on disk. Clear the list so it makes new ones
+    docker exec -u www-data sandeepcloud_nextcloud_1 php occ preview:cleanup ||
+      echo "preview:cleanup failed: run it by hand, or old thumbnails give HTTP 500" >&2
 
     step "Uptime Kuma"
     if [ "$drill" = yes ]; then
