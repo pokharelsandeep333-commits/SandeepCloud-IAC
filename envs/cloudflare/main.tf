@@ -69,6 +69,27 @@ locals {
     resend_support_bounce_spf = { name = "send.support.${local.zone}", type = "TXT", content = "\"v=spf1 include:amazonses.com ~all\"" }
     resend_support_forge      = { name = "rsend.support.${local.zone}", type = "CNAME", content = "send.forge.rmta.net" }
 
+    # Resend sends as contact@ on the apex. Inbound mail stays on Cloudflare Email Routing.
+    # Keep the DNS-only Forge targets and TTLs from the verified Resend configuration.
+    resend_apex_dkim = {
+      name    = "resend._domainkey.${local.zone}"
+      type    = "TXT"
+      content = "\"p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDdbZzwB4XKRtHD+uKT45K55PyWQNUSM2SxlqdgQVxpcvW2PUXydxA3r/gFzPmxr3RORf0mAB9pban4Y4PuMfjKyZutK6AF33l+55d4AD3ZOaeqTnvA82c1+DbqEcCC1TxHQIv1TTZPOhzkX4T7lL590R2ee3sWeC+fS/psZIY1zwIDAQAB\""
+      ttl     = 3600
+    }
+    resend_apex_return_path = {
+      name    = "send.${local.zone}"
+      type    = "CNAME"
+      content = "send.forge.rmta.net"
+      ttl     = 3600
+    }
+    resend_apex_forge = {
+      name    = "rsend.${local.zone}"
+      type    = "CNAME"
+      content = "rsend.forge.rmta.net"
+      ttl     = 3600
+    }
+
     # --- Google Search Console ownership ---
     google_verification = {
       name    = local.zone

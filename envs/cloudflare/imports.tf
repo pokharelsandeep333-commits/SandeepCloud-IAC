@@ -19,6 +19,11 @@ locals {
     dkim_null_wildcard  = "80486a614734b74f9b58ac7d786ea84e"
     dmarc               = "201946300c9ce5fe343e2995d987be3d"
     google_verification = "d696620848aad75c61aa1694f5cfe306"
+
+    # Resend provisioned these before Terraform adoption.
+    resend_apex_dkim        = "be18b121996a212e524a3892d5d2a7e1"
+    resend_apex_return_path = "bb84aa4ce95c04406a63f11ca9023b69"
+    resend_apex_forge       = "38662b791a0343b2017b529ceb76ccd6"
   }
 
   # The keys match var.email_routes in terraform.tfvars
