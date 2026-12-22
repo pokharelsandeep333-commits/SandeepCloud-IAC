@@ -64,7 +64,7 @@ jobs:
         id: fmt
         run: terraform fmt -check -recursive -diff
 
-      # Each root module, without a backend: CI has no AWS or Cloudflare access and never reads state.
+      # Each root module, without a backend: CI has no Azure or Cloudflare access and never reads state.
       # The Cloudflare provider's files and signature are served from github.com, which returned
       # 504s to the runners on 2026-11-09 (4 failed runs, PR #36); Terraform's registry client
       # gives up after 2 attempts by default. More retries, a longer timeout, and up to 3 inits
@@ -76,7 +76,7 @@ jobs:
           TF_REGISTRY_DISCOVERY_RETRY: "5"
           TF_REGISTRY_CLIENT_TIMEOUT: "30"
         run: |
-          for dir in envs/cloudflare; do
+          for dir in envs/cloudflare envs/azure-drill; do
             echo "::group::$dir"
             for attempt in 1 2 3; do
               terraform -chdir="$dir" init -backend=false -input=false && break
@@ -100,7 +100,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
-          for dir in envs/cloudflare modules/cloudflare-zone; do
+          for dir in envs/cloudflare modules/cloudflare-zone envs/azure-drill; do
             echo "::group::$dir"
             tflint --chdir="$dir" --config "$GITHUB_WORKSPACE/.tflint.hcl" --format compact
             echo "::endgroup::"
@@ -120,8 +120,8 @@ jobs:
             echo "| Check | Scope | Result |"
             echo "|---|---|---|"
             echo "| 🎨 \`terraform fmt\` | whole repo | $(icon "$FMT") |"
-            echo "| ✅ \`terraform validate\` | \`envs/cloudflare\` | $(icon "$VALIDATE") |"
-            echo "| 🔍 TFLint | \`envs/cloudflare\`, \`modules/cloudflare-zone\` | $(icon "$TFLINT") |"
+            echo "| ✅ \`terraform validate\` | \`envs/cloudflare\`, \`envs/azure-drill\` | $(icon "$VALIDATE") |"
+            echo "| 🔍 TFLint | \`envs/cloudflare\`, \`modules/cloudflare-zone\`, \`envs/azure-drill\` | $(icon "$TFLINT") |"
             echo
             echo "<sub>Terraform $TERRAFORM_VERSION · TFLint $TFLINT_VERSION</sub>"
           } >> "$GITHUB_STEP_SUMMARY"

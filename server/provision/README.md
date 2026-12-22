@@ -28,7 +28,7 @@ user_data = templatefile("${path.root}/../../server/provision/cloud-init.yaml.tf
 | Cloud | Field | Notes |
 |---|---|---|
 | AWS | `aws_instance.user_data` | 16 KB limit |
-| Azure | `azurerm_linux_virtual_machine.custom_data`, wrapped in `base64encode()` | 64 KB limit. Set `admin_username = "ubuntu"`. Changing it rebuilds the VM, so `ignore_changes` |
+| Azure | `azurerm_linux_virtual_machine.custom_data`, wrapped in `base64encode()` | 64 KB limit. Set `admin_username = "ubuntu"`. Changing it rebuilds the VM, so `ignore_changes`. Done in [`envs/azure-drill/`](../../envs/azure-drill/), which also turns Windows line endings back into LF |
 | GCP | `metadata.user-data` | |
 | Oracle | `metadata.user_data`, wrapped in `base64encode()` | Oracle's Ubuntu images add their own iptables rules; check 80/443 on the first drill |
 | Homelab (Hyper-V) | A NoCloud seed disk, built by [`../homelab/hyperv/New-SandeepCloudVM.ps1`](../homelab/hyperv/) | No Terraform: the script fills in the same three variables. No public IP, so the sites go through a Cloudflare Tunnel (`tunnel-up.sh`) |
@@ -44,23 +44,25 @@ Every one of them needs the same `ignore_changes = [user_data]` (or its equivale
    sudo nano /etc/restic/r2.env
    sudo install -m 0600 /dev/null /etc/restic/password && sudo nano /etc/restic/password
    ```
-4. **Make a Tailscale auth key:** admin console → Settings → Keys → one-off, pre-approved, tag `tag:server`.
+4. **Make a Tailscale auth key:** admin console → Settings → Keys → one-off, tag `tag:server`. For a drill: tag `tag:drill`, ephemeral.
 5. **Restore:**
    ```bash
    sudo /home/ubuntu/SandeepCloud-IAC/server/provision/restore.sh sandeepcloud           # the real move
    sudo /home/ubuntu/SandeepCloud-IAC/server/provision/restore.sh --drill sandeepcloud   # old server still running
    ```
+   `--from homelab` restores the weekly copy on the laptop instead of R2 (fill in `/etc/restic/homelab.env` instead of `r2.env`). A snapshot ID as the last argument picks an older backup.
 6. **By hand afterwards:** point the Cloudflare records at the new IP, delete the old Tailscale node, check the Wazuh agent is Active. `restore.sh` prints the list.
 
 ## ♻️ What `restore.sh` does
 
-1. **Checks:** bootstrap finished, the backup keys are filled in, R2 answers, and no container is running yet (it refuses to restore over a live server).
-2. **Tailscale:** `tailscale up` as `tag:server` with Tailscale SSH and `--accept-dns=false`, like the live servers. It's a new node with a new Tailscale IP. Anything that pins the old IP (the homelab watcher's Kuma check) needs updating.
+1. **Checks:** bootstrap finished, the backup keys are filled in, and the server is empty: no containers, no Docker volumes (it refuses to restore over a live server). Then it looks up the snapshot once and pins its ID, so both restore passes read the same backup. With `--from homelab` that happens after step 2, because the laptop is only reachable over Tailscale.
+2. **Tailscale:** `tailscale up` as `tag:server` (`tag:drill` in a drill) with Tailscale SSH and `--accept-dns=false`, like the live servers. It's a new node with a new Tailscale IP. Anything that pins the old IP (the homelab watcher's Kuma check) needs updating.
 3. **Files:** `restic restore` of everything except Docker volumes. Then it fixes the owners whose group ID differs on a fresh install (`crontab`, `docker`, `wazuh`), including the `/var/ossec` and `/var/ossec/etc` folders, which restic restores with the old server's numeric owners.
-4. **SandeepCloud:** puts the repo's `nginx.conf` over the backed-up one (the same file plus the tunnel's trusted proxy range). Clones the wiki with the restored deploy key. Pulls images using Watchtower's restored registry login, then `docker compose create`. Restores the Nextcloud volume into the volume Compose just made. Starts MariaDB and imports the newest dump. Then starts everything, Uptime Kuma included, and re-adds `tailscale serve` for Kuma.
+4. **SandeepCloud:** puts the repo's `nginx.conf` over the backed-up one (the same file plus the tunnel's trusted proxy range). Clones the wiki with the restored deploy key; if that fails it carries on with an empty wiki and prints how to add it later. Pulls images using Watchtower's restored registry login, then `docker compose create`. Restores the Nextcloud volume into the volume Compose just made. Starts MariaDB and imports the newest dump. Then starts everything, Uptime Kuma included, and re-adds `tailscale serve` for Kuma.
 5. **Ad-Blocker:** nginx config from the repo, the certificate and dashboard allowlist from the backup. `nginx -t`, then AdGuard Home.
 6. **Wazuh agent:** starts with the restored `client.keys`, so it keeps its agent ID. Skipped with `--drill`.
-7. **Backups:** the nightly R2 timer, and the homelab timer once `/etc/restic/homelab.env` is filled in. Skipped with `--drill`.
+7. **Backups:** the nightly R2 timer and the weekly homelab timer, each once its file in `/etc/restic/` is filled in. Skipped with `--drill`.
+8. **Record:** `/var/lib/sandeepcloud-provision/restore.info` gets the snapshot ID, the database dump, the repo commit, start and end times, and the image digests.
 
 ## 🧯 Fire drill (`--drill`)
 
@@ -73,18 +75,18 @@ A drill restores onto a **fresh VM while the live server keeps running**, so the
 | Watchtower pulling and restarting images | Not started (`--scale watchtower=0`) |
 | Uptime Kuma checking the live sites and paging Discord | Not started, and no `tailscale serve` routes. Its data is restored for checking by hand |
 | A replica of the production tunnel taking live traffic (even with no DNS change) | `cloudflared-tunnel.service` masked; `tunnel-up.sh` refuses to run on a host with the drill marker |
-| Clashing with the live Tailscale node | Joins as `<host>-drill`; refuses to run on the node named `<host>` |
+| Clashing with the live Tailscale node, or reaching the homelab | Joins as `<host>-drill` with `tag:drill`, which the policy gives access to nothing; refuses to run on the node named `<host>` |
 | Writing to the backup repository | restic runs with `--no-lock`, so give the drill a **read-only R2 token**. Backup timers stay off |
 | Leftovers from an earlier attempt | Refuses to run if Docker volumes or `/home/ubuntu/sandeepcloud` already exist (also for a real restore) |
 | Wazuh agent identity | Left off, as before |
 
 After the restore: **reboot once** and run `sudo sandeepcloud-drill-egress status` (it must print `OK`), test the sites over the tailnet with `curl --resolve`, then **delete the VM and its Tailscale node**. Mail can't be tested with egress blocked; a local mail sink is a later addition.
 
-Still by hand, and recommended: a Tailscale auth key with a drill tag that the policy doesn't let reach the homelab's Wazuh and restic ports (a policy edit, Sandeep's). The Ad-Blocker drill gets the Tailscale name, `--no-lock` and the marker, not the egress block (it's dark, and AdGuard needs upstream DNS).
+Needed first: `tag:drill` in the Tailscale policy and a read-only R2 token ([runbook, step 0](../../docs/RUNBOOK-migrate.md#0-before-the-day)). The Ad-Blocker drill gets the Tailscale name, `--no-lock` and the marker, not the egress block (it's dark, and AdGuard needs upstream DNS).
 
 ## 🧭 Choices and limits
 
-- **Only tested by reading so far.** The first real run is the fire drill (Phase 6). Expect fixes there. The drill's egress block (2026-12-20) was tested on the live VM's Docker 29 with a copy scoped to one throwaway bridge: container egress dropped (`1.1.1.1`, `smtp.resend.com`), container-to-container and an inbound request over the tailnet still worked, `apply` is idempotent, and the live containers were unaffected. The rest of `--drill` is syntax-checked only; the first full drill is its real test.
+- **`restore.sh` ran for real once**, on the homelab VM on 2026-10-28. The cloud path hasn't: that's the fire drill (Phase 6), so expect fixes there. The 2026-12-21 changes (pinned snapshot, `--from`, optional wiki, `tag:drill`) were tested in a throwaway Linux sandbox with real restic repositories and stand-ins for Docker and Tailscale. The drill's egress block (2026-12-20) was tested on the live VM's Docker 29 with a copy scoped to one throwaway bridge: container egress dropped (`1.1.1.1`, `smtp.resend.com`), container-to-container and an inbound request over the tailnet still worked, `apply` is idempotent, and the live containers were unaffected. The rest of `--drill` is syntax-checked only; the first full drill is its real test.
 - **The repo is cloned at `repo_ref`.** Pin a commit SHA in Terraform, so a rebuild next month runs the same scripts as the drill did.
 - **Package versions float** (Docker, Tailscale, nginx, cloudflared come from the Ubuntu and vendor repos). Only the Wazuh agent is pinned, because it must match the manager. The apt signing keys are pinned by fingerprint.
 - **`cloudflared` is installed on every SandeepCloud host but stays off** unless `tunnel-up.sh` runs. A host with a public IP never needs it. The token isn't in the backup, so a rebuild asks for it again.

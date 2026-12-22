@@ -1,6 +1,6 @@
 # server/homelab/hyperv/
 
-SandeepCloud's **temporary home** on the homelab laptop, between AWS and the next cloud provider. The laptop has no public IP, so visitors reach it through a Cloudflare Tunnel ([`envs/cloudflare`](../../../envs/cloudflare), `sandeepcloud_origin = "tunnel"`).
+SandeepCloud's **home** on the homelab laptop since 2026-10-28 (it stays here, decided 2026-12-07). The laptop has no public IP, so visitors reach it through a Cloudflare Tunnel ([`envs/cloudflare`](../../../envs/cloudflare), `sandeepcloud_origin = "tunnel"`).
 
 [`New-SandeepCloudVM.ps1`](New-SandeepCloudVM.ps1) stands in for Terraform and the cloud. It builds a Hyper-V VM from the **same cloud-init file** the clouds get, so [`bootstrap.sh`](../../provision/bootstrap.sh) and [`restore.sh`](../../provision/restore.sh) run unchanged:
 
@@ -68,5 +68,5 @@ Then delete its Tailscale node, and set `sandeepcloud_origin` back to `"ip"` onc
 ## Limits
 
 - **Run end to end on 2026-10-28:** the image conversion, the seed disk and the first boot, a `--drill` restore, then the real move (SandeepCloud has been live here since). After the restore, SSH goes over Tailscale. `restore.sh` now keeps the cloud-init key next to the backup's `authorized_keys` (on 2026-10-28 the backup's copy replaced it), so `-i ~/.ssh/homelab_ed25519` through the laptop still works as a fallback.
-- **Home internet and power** are now SandeepCloud's uptime. That's accepted for a temporary home.
+- **Home internet and power** are now SandeepCloud's uptime. That's accepted: the recovery target is 1 day, and the [migration runbook](../../../docs/RUNBOOK-migrate.md) covers losing the VM or the laptop.
 - **Same laptop as Wazuh and the rest-server.** The VM is its own Hyper-V guest, not inside Wazuh's WSL, so a compromised web app stays in the VM.
