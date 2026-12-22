@@ -29,6 +29,9 @@
 # for a drill). The key reaches tailscale through a file in /run that is deleted right after,
 # never on a command line.
 #
+# An app whose image can't be pulled (or a wiki that can't be cloned) is left out, and the end of
+# the run says how to add it. Only nextcloud, db, redis and nginx have to be there.
+#
 # Order: checks, Tailscale, restore files, start the apps, Wazuh agent, backup timers, and a
 # list of what's left by hand (DNS, the old Tailscale node).
 set -euo pipefail
@@ -223,10 +226,29 @@ case "$host" in
     step "Nextcloud stack"
     cd /home/ubuntu/sandeepcloud
     # Watchtower's registry login (restored) also covers the first pull of the private images
+    pull=(docker compose pull --quiet)
     if [ -f watchtower/config/config.json ]; then
-      DOCKER_CONFIG="$PWD/watchtower/config" docker compose pull --quiet
-    else
-      docker compose pull --quiet
+      pull=(env DOCKER_CONFIG="$PWD/watchtower/config" "${pull[@]}")
+    fi
+    missing=()  # apps left out: no image
+    services=() # only filled when a pull failed: the apps to start
+    if ! "${pull[@]}"; then
+      echo "not every image could be pulled: trying them one at a time" >&2
+      all="$(docker compose config --services)"
+      for s in $all; do
+        if [ "$drill" = yes ] && [ "$s" = watchtower ]; then
+          continue # doesn't run in a drill
+        fi
+        if "${pull[@]}" --policy missing "$s"; then
+          services+=("$s")
+          continue
+        fi
+        case "$s" in
+          nextcloud | db | redis | nginx) die "no image for $s, and Nextcloud can't run without it" ;;
+        esac
+        echo "no image for $s: going on without it (how to add it later is at the end)" >&2
+        missing+=("$s")
+      done
     fi
     if [ "$drill" = yes ]; then
       step "Drill: block container egress (images are pulled, so nothing needs the internet now)"
@@ -245,7 +267,12 @@ case "$host" in
       fi
       systemctl mask cloudflared-tunnel.service
     fi
-    docker compose create
+    if [ ${#services[@]} -gt 0 ]; then
+      # --no-deps: nginx depends on every app, and would bring the missing ones back in
+      docker compose up --no-start --no-deps "${services[@]}"
+    else
+      docker compose create
+    fi
     "${rt[@]}" restore "$snap" --target / \
       --include /var/lib/docker/volumes/sandeepcloud_sandeepcloud_data
 
@@ -274,11 +301,15 @@ done | MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mariadb -uroot
 EOF
     docker exec sandeepcloud_db_1 healthcheck.sh --connect --innodb_initialized ||
       die "MariaDB's healthcheck still fails after the import"
-    if [ "$drill" = yes ]; then
+    if [ ${#services[@]} -gt 0 ]; then
+      docker compose up -d --no-deps "${services[@]}"
+    elif [ "$drill" = yes ]; then
       docker compose up -d --scale watchtower=0 # it would pull and restart images
-      sandeepcloud-drill-egress status || die "the drill's egress block isn't working: stop here and tear down"
     else
       docker compose up -d
+    fi
+    if [ "$drill" = yes ]; then
+      sandeepcloud-drill-egress status || die "the drill's egress block isn't working: stop here and tear down"
     fi
     # The restored config.php names the old server's proxy network. Point it at Docker's pool
     # (daemon.json). Apache's remoteip in the image already trusts 10.0.0.0/8, so this is tidy-up
@@ -298,7 +329,11 @@ EOF
       # It would check the live sites and page Discord. Its files are restored; check them by hand
       echo "drill: not started (data restored in /home/ubuntu/uptime-kuma/data)"
     else
-      docker compose -f /home/ubuntu/uptime-kuma/docker-compose.yml up -d
+      kuma_ok=yes
+      docker compose -f /home/ubuntu/uptime-kuma/docker-compose.yml up -d || kuma_ok=no
+      if [ "$kuma_ok" = no ]; then
+        echo "Uptime Kuma didn't start: going on without it (how to start it later is at the end)" >&2
+      fi
       tailscale serve --bg --tcp=3001 tcp://localhost:3001
       # HTTPS with the tailnet's *.ts.net certificate (2026-11-22). 3001 stays for the homelab watcher's push URL.
       tailscale serve --bg --https=3443 http://localhost:3001
@@ -355,6 +390,7 @@ step "Restore record ($marker_dir/restore.info)"
   echo "host=$host drill=$drill from=$from"
   echo "snapshot=$snap taken=$snap_time"
   echo "database_dump=${dump:-none}"
+  echo "missing_apps=${missing[*]:-none}"
   echo "repo_commit=$(git -c safe.directory="$repo" -C "$repo" rev-parse HEAD)"
   echo "started=$started finished=$(date -u +%FT%TZ)"
   docker ps -q | while read -r c; do
@@ -368,6 +404,26 @@ if [ "${wiki_ok:-yes}" = no ]; then
 The wiki is missing (wiki. is empty). Once GitHub and the deploy key work:
   sudo -u ubuntu git clone git@github.com:pokharelsandeep333-commits/LLM-Wiki.git $wiki
   docker restart arc-vault
+EOF
+fi
+if [ -n "${missing[*]:-}" ]; then
+  scale=""
+  if [ "$drill" = yes ]; then
+    scale=" --scale watchtower=0"
+  fi
+  cat <<EOF
+
+Not running, because the image couldn't be pulled: ${missing[*]}
+Their sites answer 502 until then. Fix the image or the Docker Hub login, then:
+  cd /home/ubuntu/sandeepcloud
+  sudo env DOCKER_CONFIG=/home/ubuntu/sandeepcloud/watchtower/config docker compose up -d$scale
+EOF
+fi
+if [ "${kuma_ok:-yes}" = no ]; then
+  cat <<EOF
+
+Uptime Kuma isn't running. Once its image can be pulled:
+  sudo docker compose -f /home/ubuntu/uptime-kuma/docker-compose.yml up -d
 EOF
 fi
 
