@@ -285,7 +285,7 @@ It asks for the Tailscale auth key, then works through it in order. [`server/pro
 1. Checks: bootstrap done, keys filled in, the snapshot exists, nothing on the server yet.
 2. Joins Tailscale with Tailscale SSH: as `tag:server`, probably named `<host>-1` while the old node exists, or in a drill as `<host>-drill` with `tag:drill`. It's a **new node with a new Tailscale IP**.
 3. Restores the files, then fixes the group owners that differ on a fresh install.
-4. **SandeepCloud:** clones the wiki (if that fails, it goes on without it and prints how to add it later), pulls the images, restores the Nextcloud volume, imports the newest MariaDB dump, starts everything (Kuma included) and re-adds `tailscale serve` for Kuma.
+4. **SandeepCloud:** clones the wiki (if that fails, it goes on without it and prints how to add it later), pulls the images (an app whose image can't be pulled is left out, and the end says how to add it), restores the Nextcloud volume, imports the newest MariaDB dump, starts everything (Kuma included) and re-adds `tailscale serve` for Kuma.
    **Ad-Blocker:** installs the nginx config, then starts AdGuard Home.
 5. Starts the Wazuh agent with the restored identity (not with `--drill`).
 6. Turns on the backup timers whose keys are filled in (not with `--drill`).
@@ -454,5 +454,5 @@ The drill is also where these get tried, since a mistake there can't break a liv
 |---|---|---|
 | The Beszel agent in `provision/` | Step 9 reinstalls it by hand from the Homelab folder | Open |
 | A static MAC in `New-SandeepCloudVM.ps1` | Step 2 sets it by hand | Open |
-| Starting Nextcloud when another app's image can't be pulled | `restore.sh` stops at the pull. Fix the image or the registry login, then start again on a clean VM | Open (audit finding 5) |
+| Starting Nextcloud when another app's image can't be pulled | `restore.sh` leaves that app out and prints the command to add it later. It still stops if `nextcloud`, `db`, `redis` or `nginx` has no image: fix that, then start again on a clean VM | Changed 2026-12-21, not run in a full restore yet |
 | Parts no run has covered | The 🏠 path ran for real on 2026-10-28 and the ☁️ drill on 2026-12-21, both SandeepCloud. The Ad-Blocker's move and `--from homelab` haven't run | Open |
