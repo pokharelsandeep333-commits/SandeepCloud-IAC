@@ -238,6 +238,11 @@ case "$host" in
       systemctl daemon-reload
       systemctl enable --now sandeepcloud-drill-egress.service
       systemctl disable --now cloudflared-tunnel.service 2>/dev/null || true
+      # mask refuses to replace a real unit file, and bootstrap.sh installed one: park it first
+      tunnel_unit=/etc/systemd/system/cloudflared-tunnel.service
+      if [ -f "$tunnel_unit" ] && [ ! -L "$tunnel_unit" ]; then
+        mv "$tunnel_unit" "$marker_dir/drill-parked/"
+      fi
       systemctl mask cloudflared-tunnel.service
     fi
     docker compose create

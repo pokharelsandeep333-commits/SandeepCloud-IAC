@@ -74,7 +74,7 @@ A drill restores onto a **fresh VM while the live server keeps running**, so the
 | Wiki sync pushing to the live Kuma, Nextcloud cron sending notifications | The restored `ubuntu` crontab is parked in `/var/lib/sandeepcloud-provision/drill-parked/` |
 | Watchtower pulling and restarting images | Not started (`--scale watchtower=0`) |
 | Uptime Kuma checking the live sites and paging Discord | Not started, and no `tailscale serve` routes. Its data is restored for checking by hand |
-| A replica of the production tunnel taking live traffic (even with no DNS change) | `cloudflared-tunnel.service` masked; `tunnel-up.sh` refuses to run on a host with the drill marker |
+| A replica of the production tunnel taking live traffic (even with no DNS change) | `cloudflared-tunnel.service` masked (its unit file is parked in `drill-parked/` first, or `systemctl mask` refuses); `tunnel-up.sh` refuses to run on a host with the drill marker |
 | Clashing with the live Tailscale node, or reaching the homelab | Joins as `<host>-drill` with `tag:drill`, which the policy gives access to nothing; refuses to run on the node named `<host>` |
 | Writing to the backup repository | restic runs with `--no-lock`, so give the drill a **read-only R2 token**. Backup timers stay off |
 | Leftovers from an earlier attempt | Refuses to run if Docker volumes or `/home/ubuntu/sandeepcloud` already exist (also for a real restore) |
@@ -86,7 +86,7 @@ Needed first: `tag:drill` in the Tailscale policy and a read-only R2 token ([run
 
 ## 🧭 Choices and limits
 
-- **`restore.sh` ran for real once**, on the homelab VM on 2026-10-28. The cloud path hasn't: that's the fire drill (Phase 6), so expect fixes there. The 2026-12-21 changes (pinned snapshot, `--from`, optional wiki, `tag:drill`) were tested in a throwaway Linux sandbox with real restic repositories and stand-ins for Docker and Tailscale. The drill's egress block (2026-12-20) was tested on the live VM's Docker 29 with a copy scoped to one throwaway bridge: container egress dropped (`1.1.1.1`, `smtp.resend.com`), container-to-container and an inbound request over the tailnet still worked, `apply` is idempotent, and the live containers were unaffected. The rest of `--drill` is syntax-checked only; the first full drill is its real test.
+- **`restore.sh` has run for real twice**: on the homelab VM on 2026-10-28, and with `--drill` on Azure on 2026-12-21. The Azure run found one bug, masking the tunnel, now fixed. The 2026-12-21 changes (pinned snapshot, `--from`, optional wiki, `tag:drill`) were tested in a throwaway Linux sandbox with real restic repositories and stand-ins for Docker and Tailscale. The drill's egress block (2026-12-20) was tested on the live VM's Docker 29 with a copy scoped to one throwaway bridge: container egress dropped (`1.1.1.1`, `smtp.resend.com`), container-to-container and an inbound request over the tailnet still worked, `apply` is idempotent, and the live containers were unaffected.
 - **The repo is cloned at `repo_ref`.** Pin a commit SHA in Terraform, so a rebuild next month runs the same scripts as the drill did.
 - **Package versions float** (Docker, Tailscale, nginx, cloudflared come from the Ubuntu and vendor repos). Only the Wazuh agent is pinned, because it must match the manager. The apt signing keys are pinned by fingerprint.
 - **`cloudflared` is installed on every SandeepCloud host but stays off** unless `tunnel-up.sh` runs. A host with a public IP never needs it. The token isn't in the backup, so a rebuild asks for it again.
