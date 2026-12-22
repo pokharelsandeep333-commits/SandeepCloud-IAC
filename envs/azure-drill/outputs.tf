@@ -5,5 +5,5 @@ output "public_ip" {
 
 output "first_login" {
   description = "SSH command for the first login, before Tailscale is up."
-  value       = "ssh -i ~/.ssh/homelab_ed25519 ubuntu@${azurerm_public_ip.drill.ip_address}"
+  value       = "ssh -o IdentitiesOnly=yes -i ~/.ssh/homelab_ed25519 ubuntu@${azurerm_public_ip.drill.ip_address}"
 }

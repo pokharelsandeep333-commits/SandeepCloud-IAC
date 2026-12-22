@@ -58,15 +58,17 @@ Note the time at each ⏱️. Steps link to the details below.
 |---|---|---|---|---|---|
 | 0 | [Before the day](#0-before-the-day) | Sandeep | laptop | days ahead | |
 | 1 | [Freeze the old servers](#1-freeze-the-old-servers-real-move-only) (real move only) | Sandeep | old servers | 10 min | |
-| 2 | [Build the new servers](#2-build-the-new-servers) | Sandeep (Claude reviews the plan) | laptop, Terraform | 10 min | |
-| 3 | [Wait for cloud-init](#3-wait-for-cloud-init) | Sandeep | new servers | 5–10 min | |
-| 4 | [Fill in the keys](#4-fill-in-the-keys) | Sandeep | new servers | 5 min | |
-| 5 | [Restore](#5-restore) | Sandeep | new servers | 10–20 min | 2 min (🏠 SandeepCloud, 2026-10-28) |
+| 2 | [Build the new servers](#2-build-the-new-servers) | Sandeep (Claude reviews the plan) | laptop, Terraform | 10 min | 1.5 min (☁️ 2026-12-21) |
+| 3 | [Wait for cloud-init](#3-wait-for-cloud-init) | Sandeep | new servers | 5–10 min | 2 min (☁️ 2026-12-21) |
+| 4 | [Fill in the keys](#4-fill-in-the-keys) | Sandeep | new servers | 5 min | up to 18 min, most of it finding the restic password (☁️ 2026-12-21) |
+| 5 | [Restore](#5-restore) | Sandeep | new servers | 10–20 min | 2 min (🏠 SandeepCloud, 2026-10-28); 2 min with the images already pulled (☁️ 2026-12-21) |
 | 6 | [Test before DNS moves](#6-test-before-dns-moves) | both | laptop, tailnet | 10 min | |
 | 7 | [Go live](#7-go-live) (not in a drill) | Sandeep | new server (tunnel), or Terraform (`envs/cloudflare`) | 5 min | |
 | 8 | [Check everything](#8-check-everything) | both | laptop | 15 min | |
 | 9 | [Clean up](#9-clean-up) | Sandeep | Tailscale, Wazuh, old servers | 15 min | |
 | | **Total** | | | **about 1.5 h** | |
+
+**First Azure drill, 2026-12-21: passed.** 26 minutes from `terraform apply` to a finished restore, including a script bug that was fixed on the way. The copy matched the live server: same users, same 212 files with the same content. It came back from a reboot in 36 seconds with egress still blocked. Not covered: `--from homelab`, closing port 22, going live through the tunnel, and the fixed script from start to finish on a fresh VM.
 
 **Downtime (planned move):** Nextcloud goes read-only at step 1 and comes back at step 7, so about an hour. The other sites keep serving from the old server until then. In cases A and B everything is down from the failure until step 7. Build the new server a day ahead (steps 2 to 4), and only steps 1 and 5 to 8 fall inside the downtime: on 2026-10-28 that was about 10 minutes.
 
@@ -146,6 +148,12 @@ While the old server still runs, both should show a run from the last 24 hours t
 ```bash
 sudo restic-target r2 snapshots --host "$(hostname)" --latest 3
 systemctl show restic-backup@r2 -p Result,ExecMainExitTimestamp
+```
+
+**After changing something that matters, don't wait for the night.** `nginx.conf` comes from this repo, but Nextcloud's settings come from the backup, so a restore can mix new and old. In the 2026-12-21 drill, Nextcloud had moved to `drive.` an hour after the backup, and the copy answered `Trusted domain error`. The dump goes first, because the backup only picks up the dump that is already there:
+
+```bash
+sudo /usr/local/sbin/nextcloud-db-dump.sh && sudo systemctl start restic-backup@r2.service
 ```
 
 ### DNS is ready to move fast (only if a server gets a public IP)
@@ -256,9 +264,13 @@ sudo restic-target r2 --no-lock snapshots --host <host> --latest 1             #
 
 `homelab.env` can wait until step 9 (real move) or be skipped (drill), unless you restore with `--from homelab`. Then fill in `homelab.env` instead of `r2.env`.
 
+`wrong password or no key found` means the R2 address and token work and only the restic password is wrong. The rest-server login and the R2 keys are different values.
+
 Then make a **Tailscale auth key**: admin console → Settings → Keys → generate, **one-off, tag `tag:server`** (and **Pre-approved**, if the page offers it). For a **drill**, pick **`tag:drill`** and turn on **Ephemeral**, so the node disappears by itself after the teardown. Keep the key at hand for the next step. It works once.
 
 ## 5. Restore
+
+Run it inside `tmux new -A -s restore`: a dropped SSH connection then doesn't stop it halfway, and the same command gets you back to it.
 
 ```bash
 sudo /home/ubuntu/SandeepCloud-IAC/server/provision/restore.sh <host>            # real move
@@ -443,4 +455,4 @@ The drill is also where these get tried, since a mistake there can't break a liv
 | The Beszel agent in `provision/` | Step 9 reinstalls it by hand from the Homelab folder | Open |
 | A static MAC in `New-SandeepCloudVM.ps1` | Step 2 sets it by hand | Open |
 | Starting Nextcloud when another app's image can't be pulled | `restore.sh` stops at the pull. Fix the image or the registry login, then start again on a clean VM | Open (audit finding 5) |
-| A run on a cloud server | The 🏠 path ran for real on 2026-10-28 (SandeepCloud). The ☁️ steps and the Ad-Blocker's move haven't run yet: the Terraform is tested offline and `restore.sh` in a sandbox | Phase 6 fire drill |
+| Parts no run has covered | The 🏠 path ran for real on 2026-10-28 and the ☁️ drill on 2026-12-21, both SandeepCloud. The Ad-Blocker's move and `--from homelab` haven't run | Open |

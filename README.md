@@ -250,7 +250,7 @@ In the archived AWS code, each server could be built alone with `enable_sandeepc
 | 3 | 🩹 Triage findings: 25 → 0 (7 fixed, 18 accepted with reasons); the build now fails on any new one | ✅ Done |
 | 4 | 👁️ GuardDuty + AWS Config + alerts | ❌ Dropped 2026-12-09: the AWS account closes 2026-12-27 |
 | 5 | 🖥️ Server layer: compose files and host hardening, encrypted backups to R2 + homelab (restore-tested), provider-neutral cloud-init + `restore.sh`, the migration runbook, and the Cloudflare zone in Terraform (17 imported → **`No changes.`**) | ✅ Code done: the Azure drill server was the last piece |
-| 6 | 🔥 Fire drill: rebuild from zero on Azure for Students, restore, time it, tear it down | 📋 Ready to run: [`envs/azure-drill`](envs/azure-drill/) and the [runbook](docs/RUNBOOK-migrate.md) |
+| 6 | 🔥 Fire drill: rebuild from zero on Azure for Students, restore, time it, tear it down | ✅ Passed 2026-12-21: restored in 26 minutes from an empty resource group, then tested, rebooted and torn down ([times](docs/RUNBOOK-migrate.md#-the-whole-move-at-a-glance)) |
 | 7 | 🚚 The move off AWS | ✅ Done: SandeepCloud on the homelab since 2026-10-28 and staying there (decided 2026-12-07), both AWS servers torn down 2026-10-29, AWS code archived 2026-12-09 |
 
 ---
