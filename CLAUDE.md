@@ -43,7 +43,7 @@ Production changes on the VM are still Sandeep's to run or approve.
 ## Hard dates
 
 - **The AWS account is on the Free plan and closes on 2026-12-27 19:46 UTC** (decided: let it close; $53.96 credit left on 2026-12-09). Nothing of SandeepCloud is left in it since 2026-12-09.
-- A **separate research AWS account** (SRI) exists. **Never point this repo at the SRI account** and never touch its resources. SRI work takes priority when it's active.
+- **No other AWS account exists.** The SRI study used this same account and is finished there (checked 2026-12-21). Sandeep has left AWS: no new AWS work unless he asks.
 
 ## Who does what
 
