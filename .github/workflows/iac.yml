@@ -95,9 +95,13 @@ jobs:
           tflint_version: ${{ env.TFLINT_VERSION }}
 
       # One directory at a time (not --recursive), so archive/ stays out.
+      # The token only raises GitHub's API rate limit for the plugin download: without it,
+      # the runners' shared addresses run out of anonymous requests (failed on main, 2026-12-21).
       - name: 🔍 TFLint
         id: tflint
         if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
           for dir in envs/cloudflare modules/cloudflare-zone envs/azure-drill; do
