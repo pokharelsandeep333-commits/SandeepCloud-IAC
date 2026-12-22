@@ -1,6 +1,13 @@
 #!/bin/bash
 # Bring a freshly bootstrapped server back from its restic backup. Run by hand, as root:
-#   restore.sh [--drill] sandeepcloud|adblocker [SNAPSHOT]      (SNAPSHOT defaults to latest)
+#   restore.sh [--drill] [--from r2|homelab] sandeepcloud|adblocker [SNAPSHOT]
+#
+# SNAPSHOT defaults to latest. It is looked up once and pinned to its ID, so both restore passes
+# (files, then the Nextcloud volume) read the same backup even if a new one lands in between.
+#
+# --from: which copy to restore. r2 (default) is the nightly one; homelab is the weekly one on the
+#   laptop's rest-server, for when R2 is unreachable. It is only reachable over Tailscale, so the
+#   snapshot is looked up after joining the tailnet instead of before.
 #
 # --drill: the old server is still running (fire drill). The copy must not do production work:
 #   - Docker containers can't reach anything outside this host (drill-egress.sh, re-applied at
@@ -8,42 +15,63 @@
 #     Images are pulled first, before the block goes on.
 #   - The restored ubuntu crontab (wiki sync, Nextcloud cron) is parked, Watchtower and Uptime
 #     Kuma don't start, and nothing is published with tailscale serve.
-#   - Tailscale joins as <host>-drill; the Cloudflare Tunnel service is masked and tunnel-up.sh
-#     refuses to run (marker /var/lib/sandeepcloud-provision/drill).
+#   - Tailscale joins as <host>-drill with tag:drill, not tag:server. The Cloudflare Tunnel service
+#     is masked and tunnel-up.sh refuses to run (marker /var/lib/sandeepcloud-provision/drill).
 #   - restic runs with --no-lock, so a read-only R2 token is enough.
 #   - The Wazuh agent (same identity) and the backup timers (same repository) stay off.
 # Use a fresh VM for a drill, never the live server; delete it and its Tailscale node after.
 #
 # First fill in what the backup can't hold (server/backup/README.md, "Setting it up"):
 #   /etc/restic/r2.env      the R2 repository URL and the bucket-scoped token
+#                           (with --from homelab: /etc/restic/homelab.env instead)
 #   /etc/restic/password    the restic password
-# It then asks for one more key: a Tailscale auth key (one-off, tagged tag:server). The key
-# reaches tailscale through a file in /run that is deleted right after, never on a command line.
+# It then asks for one more key: a Tailscale auth key (one-off, tagged tag:server, or tag:drill
+# for a drill). The key reaches tailscale through a file in /run that is deleted right after,
+# never on a command line.
 #
 # Order: checks, Tailscale, restore files, start the apps, Wazuh agent, backup timers, and a
 # list of what's left by hand (DNS, the old Tailscale node).
 set -euo pipefail
 umask 077
 
+usage() {
+  echo "usage: $0 [--drill] [--from r2|homelab] sandeepcloud|adblocker [SNAPSHOT]" >&2
+  exit 2
+}
 drill=no
-if [ "${1:-}" = --drill ]; then
-  drill=yes
+from=r2
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --drill) drill=yes ;;
+    --from)
+      from="${2:-}"
+      [ $# -ge 2 ] && shift
+      ;;
+    -*) usage ;;
+    *) break ;;
+  esac
   shift
-fi
+done
+case "$from" in
+  r2 | homelab) ;;
+  *) usage ;;
+esac
+[ $# -le 2 ] || usage # an option after the host would otherwise be ignored
 host="${1:-}"
 snap="${2:-latest}"
+case "$snap" in
+  -*) usage ;;
+esac
+started="$(date -u +%FT%TZ)"
 # restic: read-only in a drill (no lock files in the repository)
-rt=(restic-target r2)
+rt=(restic-target "$from")
 if [ "$drill" = yes ]; then
   rt+=(--no-lock)
 fi
 marker_dir=/var/lib/sandeepcloud-provision
 case "$host" in
   sandeepcloud | adblocker) ;;
-  *)
-    echo "usage: $0 [--drill] sandeepcloud|adblocker [SNAPSHOT]" >&2
-    exit 2
-    ;;
+  *) usage ;;
 esac
 if [ "$(id -u)" -ne 0 ]; then
   echo "run as root (sudo)" >&2
@@ -57,13 +85,29 @@ die() {
   exit 1
 }
 # placeholders FILE: true if a non-comment line still holds a <PLACEHOLDER>
-placeholders() { grep -v '^[[:space:]]*#' "$1" | grep -q '<'; }
+placeholders() { grep -qE '^[[:space:]]*([^#[:space:]].*)?<' "$1"; }
+# pin_snapshot: turn $snap (latest or an ID) into one full snapshot ID of $host. restic ignores
+# --host when it gets an ID, and prints [] with exit 0 for an unknown one, so check both here
+pin_snapshot() {
+  local json found
+  json="$("${rt[@]}" snapshots --host "$host" --json "$snap")" || die "can't read the $from repository"
+  found="$(python3 -c '
+import json, sys
+snaps = json.load(sys.stdin) or []
+if len(snaps) != 1 or snaps[0]["hostname"] != sys.argv[1]:
+    sys.exit(1)
+print(snaps[0]["id"], snaps[0]["time"])
+' "$host" <<<"$json")" || die "no snapshot of $host matches '$snap' in the $from repository"
+  read -r snap snap_time <<<"$found"
+  echo "Restoring $host from $from (drill: $drill): snapshot ${snap:0:8}, taken $snap_time."
+}
 
 # --- Checks: bootstrapped, keys filled in, repository readable, nothing running yet -----------
 step "Checks"
 [ -f /var/lib/sandeepcloud-provision/bootstrap.done ] || die "bootstrap.sh hasn't finished (cloud-init status --long)"
-if placeholders /etc/restic/r2.env; then
-  die "/etc/restic/r2.env still has <placeholders>"
+[ -f "/etc/restic/$from.env" ] || die "/etc/restic/$from.env is missing"
+if placeholders "/etc/restic/$from.env"; then
+  die "/etc/restic/$from.env still has <placeholders>"
 fi
 [ -s /etc/restic/password ] || die "/etc/restic/password is missing or empty"
 [ -z "$(docker ps -q)" ] || die "containers are already running: this is for an empty server only"
@@ -71,33 +115,41 @@ fi
 [ -z "$(docker volume ls -q)" ] || die "Docker volumes already exist (docker volume ls): start from a fresh server"
 [ ! -e /home/ubuntu/sandeepcloud/docker-compose.yml ] || die "/home/ubuntu/sandeepcloud is already there: start from a fresh server"
 if [ "$drill" = yes ]; then
-  me="$(tailscale status --self --peers=false 2>/dev/null | awk 'NR == 1 { print $2 }')"
+  # tailscale status fails while logged out, the normal state of a fresh VM: not an error here
+  me="$( (tailscale status --self --peers=false 2>/dev/null || true) | awk 'NR == 1 { print $2 }')"
   [ "$me" != "$host" ] || die "this machine is the live $host Tailscale node: a drill needs a separate VM"
   touch "$marker_dir/drill"
 fi
-"${rt[@]}" snapshots --host "$host" --latest 1
-echo "Restoring snapshot '$snap' of $host (drill: $drill)."
+# R2 answers from anywhere, so a wrong key fails here, before the one-off Tailscale key is used
+if [ "$from" = r2 ]; then
+  pin_snapshot
+fi
 
-# --- Tailscale: join as tag:server, with the key read from a file that is removed afterwards ---
+# --- Tailscale: join as tag:server (a drill as tag:drill). The key file is removed afterwards ---
 step "Tailscale"
 if tailscale status >/dev/null 2>&1; then
   echo "already connected"
 else
   keyfile="$(mktemp -p /run)"
   trap 'rm -f "$keyfile"' EXIT
-  read -rsp "Tailscale auth key (one-off, tag:server): " key
+  ts_name="$host"
+  ts_tag=tag:server
+  if [ "$drill" = yes ]; then
+    ts_name="$host-drill"
+    ts_tag=tag:drill # its own tag, so the policy can keep it away from the homelab
+  fi
+  read -rsp "Tailscale auth key (one-off, $ts_tag): " key
   echo
   printf '%s' "$key" >"$keyfile"
   unset key
-  ts_name="$host"
-  if [ "$drill" = yes ]; then
-    ts_name="$host-drill"
-  fi
-  tailscale up --auth-key="file:$keyfile" --hostname="$ts_name" --advertise-tags=tag:server \
+  tailscale up --auth-key="file:$keyfile" --hostname="$ts_name" --advertise-tags="$ts_tag" \
     --accept-dns=false --ssh
   rm -f "$keyfile"
 fi
 tailscale ip -4
+if [ "$from" = homelab ]; then
+  pin_snapshot
+fi
 
 # --- Files: everything but Docker volumes now; SandeepCloud's Nextcloud volume after compose create
 step "Restore files"
@@ -108,7 +160,7 @@ ak_built="$(mktemp -p /run)"
 if [ -f "$ak" ]; then
   cp "$ak" "$ak_built"
 fi
-"${rt[@]}" restore "$snap" --host "$host" --target / --exclude /var/lib/docker/volumes
+"${rt[@]}" restore "$snap" --target / --exclude /var/lib/docker/volumes
 if [ -s "$ak_built" ] && [ -f "$ak" ]; then
   awk 'NF && !seen[$0]++' "$ak" "$ak_built" >"$ak.new"
   install -m 0600 -o ubuntu -g ubuntu "$ak.new" "$ak"
@@ -155,9 +207,17 @@ case "$host" in
     install -m 0775 -o ubuntu -g ubuntu "$repo/server/sandeepcloud/sync-vault.sh" \
       /home/ubuntu/Molecular-Zettelkasten/ec2-deployment/sync-vault.sh
     wiki=/home/ubuntu/Molecular-Zettelkasten/ec2-deployment/LLM-Wiki
-    # Before the containers start: Docker would create the bind-mount path as root
+    # Optional: without it only wiki. is empty, so a GitHub or deploy key problem must not stop
+    # Nextcloud from coming back. BatchMode and the time limit keep it from waiting on a prompt
+    wiki_ok=yes
     if [ ! -d "$wiki/.git" ]; then
-      sudo -u ubuntu git clone --quiet git@github.com:pokharelsandeep333-commits/LLM-Wiki.git "$wiki"
+      sudo -u ubuntu env GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15" timeout 300 \
+        git clone --quiet git@github.com:pokharelsandeep333-commits/LLM-Wiki.git "$wiki" || wiki_ok=no
+    fi
+    if [ "$wiki_ok" = no ]; then
+      echo "wiki clone failed: going on without it (how to add it later is at the end)" >&2
+      # Before the containers start: Docker would create the bind-mount path as root
+      install -d -m 0775 -o ubuntu -g ubuntu "$wiki"
     fi
 
     step "Nextcloud stack"
@@ -181,7 +241,7 @@ case "$host" in
       systemctl mask cloudflared-tunnel.service
     fi
     docker compose create
-    "${rt[@]}" restore "$snap" --host "$host" --target / \
+    "${rt[@]}" restore "$snap" --target / \
       --include /var/lib/docker/volumes/sandeepcloud_sandeepcloud_data
 
     docker compose up -d db redis
@@ -272,16 +332,39 @@ step "Backup timers"
 if [ "$drill" = yes ]; then
   echo "drill: left off (the live server backs up to the same repository as $host)"
 else
-  systemctl enable --now restic-backup-r2.timer
-  if placeholders /etc/restic/homelab.env; then
-    echo "homelab: fill in /etc/restic/homelab.env, then: systemctl enable --now restic-backup-homelab.timer"
-  else
-    systemctl enable --now restic-backup-homelab.timer
-  fi
+  for t in r2 homelab; do
+    if placeholders "/etc/restic/$t.env"; then
+      echo "$t: fill in /etc/restic/$t.env, then: systemctl enable --now restic-backup-$t.timer"
+    else
+      systemctl enable --now "restic-backup-$t.timer"
+    fi
+  done
 fi
 
 step "Running containers"
 docker ps --format 'table {{.Names}}\t{{.Status}}'
+
+# What was restored, from where and how long it took. No secrets: IDs, times and image digests
+step "Restore record ($marker_dir/restore.info)"
+{
+  echo "host=$host drill=$drill from=$from"
+  echo "snapshot=$snap taken=$snap_time"
+  echo "database_dump=${dump:-none}"
+  echo "repo_commit=$(git -c safe.directory="$repo" -C "$repo" rev-parse HEAD)"
+  echo "started=$started finished=$(date -u +%FT%TZ)"
+  docker ps -q | while read -r c; do
+    docker inspect -f '{{.Name}} {{.Config.Image}} {{.Image}}' "$c"
+  done
+} | tee "$marker_dir/restore.info"
+
+if [ "${wiki_ok:-yes}" = no ]; then
+  cat <<EOF
+
+The wiki is missing (wiki. is empty). Once GitHub and the deploy key work:
+  sudo -u ubuntu git clone git@github.com:pokharelsandeep333-commits/LLM-Wiki.git $wiki
+  docker restart arc-vault
+EOF
+fi
 
 if [ "$drill" = yes ]; then
   cat <<EOF

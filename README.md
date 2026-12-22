@@ -160,7 +160,7 @@ flowchart LR
 
 | Job | What it runs | Fails the build? |
 |---|---|---|
-| 🎨 **Format · Validate · Lint** | `terraform fmt -check` (whole repo), `init -backend=false` + `validate` for `envs/cloudflare`, TFLint | ✅ Yes |
+| 🎨 **Format · Validate · Lint** | `terraform fmt -check` (whole repo), `init -backend=false` + `validate` for `envs/cloudflare` and `envs/azure-drill`, TFLint | ✅ Yes |
 | 🛡️ **Security scan** | Checkov (Terraform + this workflow) and Trivy, uploaded to code scanning, then a 🚦 gate | ✅ Yes, on any finding not skipped in code with a reason |
 
 `archive/` is frozen: validate, TFLint, Checkov and Trivy skip it; `fmt` and gitleaks still cover it.
@@ -208,18 +208,20 @@ Phase 3 took the first scan's **25 findings (Checkov 16, Trivy 9)** to zero: **7
 | `CKV2_AWS_41` no IAM role | both servers | Neither server calls AWS APIs. No role means no AWS credentials on the box to steal through IMDS |
 | `CKV_AWS_260` port 80 open to all | Ad-Blocker | The HTTP-to-HTTPS redirect and Let's Encrypt HTTP-01 renewal |
 | `AVD-AWS-0104` unrestricted egress | both servers | Updates, Docker pulls, Tailscale, Let's Encrypt and upstream DNS all need it. Port-restricted egress gets tried in the fire drill, where a wrong rule can't break a live server |
+| `CKV_AZURE_119` / `AZU-0076` public IP on the network interface | fire drill VM (`envs/azure-drill`) | The cheapest way out to the internet and the way in for the first login. Nothing is let in after that, and the VM lives for hours |
 
 ## 📁 Repository layout
 
 ```text
 .
 ├── ☁️ envs/cloudflare/      Root module for the Cloudflare zone (DNS + Email Routing), state in R2
+├── 🔥 envs/azure-drill/     Root module for the fire drill: one throwaway VM on Azure for Students
 ├── 🧩 modules/cloudflare-zone/  DNS records and Email Routing rules for one zone
 ├── 🖥️ server/               What runs inside the servers: compose files, host hardening, backups, cloud-init + restore
 ├── 📖 docs/                 RUNBOOK-migrate.md: the move, step by step
 ├── 🗄️ archive/aws/          The former AWS stack (bootstrap/, envs/prod/, modules/web-host/), frozen 2026-12-09
 ├── ⚙️ .github/workflows/    iac.yml: the CI pipeline above
-└── 🔍 .tflint.hcl           TFLint config (Terraform ruleset)
+└── 🔍 .tflint.hcl           TFLint config (Terraform and Azure rulesets)
 ```
 
 ## 🚀 Running it
@@ -227,6 +229,7 @@ Phase 3 took the first scan's **25 findings (Checkov 16, Trivy 9)** to zero: **7
 Plans and applies run **locally from PowerShell**, never in CI. The step-by-step commands live with each root module:
 
 - ☁️ [`envs/cloudflare/README.md`](envs/cloudflare/README.md): the zone, with its R2 backend and two scoped tokens
+- 🔥 [`envs/azure-drill/README.md`](envs/azure-drill/README.md): the fire drill server, built and destroyed the same day
 - 🗄️ Archived, for reference: [`archive/aws/bootstrap/README.md`](archive/aws/bootstrap/README.md) (state bucket) and [`archive/aws/envs/prod/README.md`](archive/aws/envs/prod/README.md) (the AWS account)
 
 ```powershell
@@ -246,8 +249,8 @@ In the archived AWS code, each server could be built alone with `enable_sandeepc
 | 2 | 🔄 CI: fmt, validate, TFLint, Checkov, Trivy, gitleaks → code scanning | ✅ Done |
 | 3 | 🩹 Triage findings: 25 → 0 (7 fixed, 18 accepted with reasons); the build now fails on any new one | ✅ Done |
 | 4 | 👁️ GuardDuty + AWS Config + alerts | ❌ Dropped 2026-12-09: the AWS account closes 2026-12-27 |
-| 5 | 🖥️ Server layer: compose files and host hardening, encrypted backups to R2 + homelab (restore-tested), provider-neutral cloud-init + `restore.sh`, the migration runbook, and the Cloudflare zone in Terraform (17 imported → **`No changes.`**) | 🚧 Almost done: the compute module for the new cloud is left |
-| 6 | 🔥 Fire drill: rebuild from zero on Azure for Students, restore, time it, tear it down | 📋 Planned (needs the Azure compute module) |
+| 5 | 🖥️ Server layer: compose files and host hardening, encrypted backups to R2 + homelab (restore-tested), provider-neutral cloud-init + `restore.sh`, the migration runbook, and the Cloudflare zone in Terraform (17 imported → **`No changes.`**) | ✅ Code done: the Azure drill server was the last piece |
+| 6 | 🔥 Fire drill: rebuild from zero on Azure for Students, restore, time it, tear it down | 📋 Ready to run: [`envs/azure-drill`](envs/azure-drill/) and the [runbook](docs/RUNBOOK-migrate.md) |
 | 7 | 🚚 The move off AWS | ✅ Done: SandeepCloud on the homelab since 2026-10-28 and staying there (decided 2026-12-07), both AWS servers torn down 2026-10-29, AWS code archived 2026-12-09 |
 
 ---

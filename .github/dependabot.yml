@@ -38,6 +38,7 @@ updates:
   - package-ecosystem: "terraform"
     directories:
       - "/envs/cloudflare"
+      - "/envs/azure-drill"
       - "/modules/cloudflare-zone"
     schedule:
       interval: "weekly"

@@ -1,14 +1,56 @@
 # Migration runbook
 
-Moves SandeepCloud and the Ad-Blocker to new servers: another cloud, another AWS account or another region. The same steps cover the **fire drill** (a rebuild next to the live servers, then torn down) and the **real move**. Where they differ, a step says so.
+Rebuilds SandeepCloud (and the Ad-Blocker) on a new server from code and backups. The same steps cover the **fire drill** (a rebuild next to the live server, then torn down) and a **real recovery or move**. Where they differ, a step says so.
 
-It covers two kinds of destination. Where they differ, a step has one note for each:
+It covers two kinds of destination:
 
-- **🔌 provider:** a cloud server with a public IP. These parts get filled in once the provider is picked and its compute module exists.
-- **🏠 homelab:** the Hyper-V VM on the homelab laptop, behind the Cloudflare Tunnel ([`server/homelab/hyperv/`](../server/homelab/hyperv/README.md)). SandeepCloud has run there since 2026-10-28, the first real run of these steps.
+- **☁️ Azure:** a VM on Azure for Students, built by [`envs/azure-drill/`](../envs/azure-drill/README.md). It's for the fire drill, and it's the fallback if the homelab laptop is gone.
+- **🏠 homelab:** the Hyper-V VM on the homelab laptop, behind the Cloudflare Tunnel ([`server/homelab/hyperv/`](../server/homelab/hyperv/README.md)). SandeepCloud has run there since 2026-10-28 and stays there.
+
+**Targets** (set 2026-12-21): lose at most **1 day** of data, be back within **1 day**. The nightly backup covers the first. The drill has to prove the second.
+
+## 🚑 Which case is this?
+
+| Case | Build on | Restore from | Go live by | Not available |
+|---|---|---|---|---|
+| **Fire drill** | ☁️ Azure | R2, `--drill` | Never: test over the tailnet, then destroy | |
+| **A. The VM is lost, the laptop works** | 🏠 homelab | R2, or `--from homelab` if R2 is down or its copies are bad | Running `tunnel-up.sh` on the new VM | |
+| **B. The laptop is lost** | ☁️ Azure (or any Ubuntu 24.04 server with 4 GiB) | R2 only | Running `tunnel-up.sh` on the new server | The weekly copy, Wazuh and Beszel all lived on the laptop |
+
+**Cases A and B need no DNS change.** The records point at the tunnel, and the tunnel follows whichever server runs its token. That also means the token must only ever run on **one** server: a second copy takes a share of the live traffic.
+
+- **Case A:** steps 2 to 6 for 🏠, then `tunnel-up.sh`, then steps 8 and 9. First put the broken VM aside, in an admin PowerShell on the laptop, so it stays off after a reboot and its name is free:
+
+  ```powershell
+  Stop-VM sandeepcloud
+  Set-VM sandeepcloud -AutomaticStartAction Nothing
+  Rename-VM sandeepcloud sandeepcloud-old
+  ```
+
+  Its disk stays in `C:\homelab\vms\sandeepcloud`, so build the new VM in another folder: add `-VmRoot C:\homelab\vms-new` in [step 2](#2-build-the-new-servers), and give it its own static MAC there.
+- **Case B:** steps 2 to 6 for ☁️ **without `--drill`**, then `tunnel-up.sh`, then steps 8 and 9. Leave `/etc/restic/homelab.env` unfilled, so only the R2 timer starts. You need the password manager from another device, plus logins for Azure, Cloudflare and Tailscale. The 4 GiB VM costs about $36 a month, so it's a bridge until the homelab is back.
 
 > [!IMPORTANT]
-> **First real run, 2026-10-28:** SandeepCloud moved to the homelab VM (no cloud provider, so step 2 was `server/homelab/hyperv/New-SandeepCloudVM.ps1` and step 7 the tunnel switch in `envs/cloudflare`). Restore took 2 minutes; Nextcloud was down about 10. Fixes it turned up are in `restore.sh` (#19 and the Wazuh folder owners). The 🔌 cloud steps and the Ad-Blocker's move are still untested, and the times below are still estimates.
+> **First real run, 2026-10-28:** SandeepCloud moved to the homelab VM (no cloud provider, so step 2 was `server/homelab/hyperv/New-SandeepCloudVM.ps1` and step 7 the tunnel switch in `envs/cloudflare`). Restore took 2 minutes; Nextcloud was down about 10. Fixes it turned up are in `restore.sh` (#19 and the Wazuh folder owners). The ☁️ Azure steps and the Ad-Blocker's move are still untested, and most times below are still estimates.
+
+## 🔥 The Azure fire drill, start to finish
+
+Note the time at each ⏱️. Steps link to the details below.
+
+| # | Do | Done when |
+|---|---|---|
+| 1 | [Before the day](#0-before-the-day): the drill keys, the Tailscale policy edit, a fresh backup | Every key opens from the password manager **without** using the live VM |
+| 2 | ⏱️ [Build](../envs/azure-drill/README.md#build-sandeep-powershell) the Azure VM | `10 to add`, applied |
+| 3 | [Wait for cloud-init](#3-wait-for-cloud-init), [fill in the keys](#4-fill-in-the-keys) | `bootstrap: sandeepcloud ready`, `restic-target r2` lists a snapshot |
+| 4 | ⏱️ [Restore](#5-restore): `restore.sh --drill sandeepcloud` | It prints `Drill restore of sandeepcloud done` |
+| 5 | [Close port 22](../envs/azure-drill/README.md#close-port-22-once-tailscale-ssh-works) | `ssh ubuntu@sandeepcloud-drill` works, the rule is gone |
+| 6 | ⏱️ [Test](#6-test-before-dns-moves) over the tailnet | All 5 sites answer, and a real file and login work in Nextcloud |
+| 7 | Reboot once, then `sudo sandeepcloud-drill-egress status` | `OK`: the copy still can't reach the internet |
+| 8 | Optional: [rebuild the VM](../envs/azure-drill/README.md#start-again-on-a-clean-server) and restore again with `--from homelab` | The weekly copy works on its own |
+| 9 | Check the live sites and the live server's backups | Nothing changed there |
+| 10 | [Tear down](#-fire-drill-teardown), write the times in the table below | `az group exists` says `false` |
+
+**Pass:** steps 2 to 6 take less than 1 day, the newest data is less than 1 day old, and production is untouched.
 
 ## 🧭 The whole move at a glance
 
@@ -21,12 +63,12 @@ It covers two kinds of destination. Where they differ, a step has one note for e
 | 4 | [Fill in the keys](#4-fill-in-the-keys) | Sandeep | new servers | 5 min | |
 | 5 | [Restore](#5-restore) | Sandeep | new servers | 10–20 min | 2 min (🏠 SandeepCloud, 2026-10-28) |
 | 6 | [Test before DNS moves](#6-test-before-dns-moves) | both | laptop, tailnet | 10 min | |
-| 7 | [Move DNS](#7-move-dns) (real move only) | Sandeep (Claude reviews the plan) | laptop, Terraform (`envs/cloudflare`) | 5 min | |
+| 7 | [Go live](#7-go-live) (not in a drill) | Sandeep | new server (tunnel), or Terraform (`envs/cloudflare`) | 5 min | |
 | 8 | [Check everything](#8-check-everything) | both | laptop | 15 min | |
 | 9 | [Clean up](#9-clean-up) | Sandeep | Tailscale, Wazuh, old servers | 15 min | |
 | | **Total** | | | **about 1.5 h** | |
 
-**Downtime (real move):** Nextcloud goes read-only at step 1 and comes back at step 7, so about an hour. The other sites keep serving from the old server until DNS moves. DoH keeps working throughout. Build, wait and drill the new server a day ahead (steps 2–6 with `--drill`), and only steps 1, 5, 7 and 8 fall inside the downtime: on 2026-10-28 that was about 10 minutes.
+**Downtime (planned move):** Nextcloud goes read-only at step 1 and comes back at step 7, so about an hour. The other sites keep serving from the old server until then. In cases A and B everything is down from the failure until step 7. Build the new server a day ahead (steps 2 to 4), and only steps 1 and 5 to 8 fall inside the downtime: on 2026-10-28 that was about 10 minutes.
 
 Each server can move alone. Run the steps once per server, or both side by side.
 
@@ -34,8 +76,8 @@ Each server can move alone. Run the steps once per server, or both side by side.
 
 | Server | Sites | Cloudflare record | Data restored (from R2) |
 |---|---|---|---|
-| **SandeepCloud** | `sandeeppokharel.com.np` + `www.` (portfolio; www redirects to the apex), `drive.` (Nextcloud), `wiki.`, `sentry.` (ShiftSentry) | 4 A records (apex, `drive`, `wiki`, `sentry`), **proxied**. `www` is a CNAME to the apex and follows it. SSL mode is Full (strict), so nginx must serve the Cloudflare origin certificate (expires 2041) | ~1 GB: Nextcloud files, MariaDB dump, every `.env`, origin cert, Watchtower's registry login, Uptime Kuma, `~/.ssh`, cron jobs, Wazuh agent identity |
-| **Ad-Blocker** | `dns.sandeeppokharel.com.np` (public DoH) | 1 A record, **DNS-only** (grey cloud), TTL Auto (300 s). It serves its own Let's Encrypt certificate | ~5 MB: AdGuard config and stats, the dashboard allowlist, `/etc/letsencrypt`, `~/.ssh`, Wazuh agent identity |
+| **SandeepCloud** | `sandeeppokharel.com.np` + `www.` (portfolio; www redirects to the apex), `drive.` (Nextcloud), `wiki.`, `sentry.` (ShiftSentry) | 4 proxied CNAMEs to the tunnel (apex, `drive`, `wiki`, `sentry`); A records if it ever runs on a public IP. `www` is a CNAME to the apex and follows it. SSL mode is Full (strict), so nginx must serve the Cloudflare origin certificate (expires 2041) | ~1 GB: Nextcloud files, MariaDB dump, every `.env`, origin cert, Watchtower's registry login, Uptime Kuma, `~/.ssh`, cron jobs, Wazuh agent identity |
+| **Ad-Blocker** | `dns.sandeeppokharel.com.np` (public DoH) | Dark since 2026-10-29, so it has no record now. When it's back: 1 A record, **DNS-only** (grey cloud), TTL Auto (300 s), with its own Let's Encrypt certificate | ~5 MB: AdGuard config and stats, the dashboard allowlist, `/etc/letsencrypt`, `~/.ssh`, Wazuh agent identity |
 
 The full lists: [`server/backup/sandeepcloud.include`](../server/backup/sandeepcloud.include), [`server/backup/adblocker.include`](../server/backup/adblocker.include).
 
@@ -43,21 +85,15 @@ The full lists: [`server/backup/sandeepcloud.include`](../server/backup/sandeepc
 
 ### The destination is ready
 
-- [ ] 🔌 **provider:** the destination is picked (due 2026-12-01), and its root module exists (for example `envs/<provider>/`). It builds each server with:
-  - Ubuntu 24.04 (SandeepCloud) or 26.04 (Ad-Blocker), with cloud-init.
-  - User data from [`server/provision/cloud-init.yaml.tftpl`](../server/provision/cloud-init.yaml.tftpl) through `templatefile()`, with `repo_ref` pinned to a commit SHA. See [`server/provision/README.md`](../server/provision/README.md#-how-each-cloud-gets-the-file) for the field each cloud uses.
-  - `ignore_changes` on the user data, and the provider's version of `prevent_destroy` and termination protection.
-  - A static public IP.
-  - A firewall: **SandeepCloud** 80/443 from Cloudflare's ranges only. **Ad-Blocker** 80/443 from anywhere. **No port 22** (see step 3 for the first login).
+- [ ] ☁️ **Azure:** `az account show` says **Azure for Students, Enabled**, and there is credit left ([Azure Sponsorships portal](https://www.microsoftazuresponsorships.com/)). `envs/azure-drill/terraform.tfvars` is filled in ([its README](../envs/azure-drill/README.md)).
+- [ ] The commit to build from is **on GitHub**: the new server clones the repo at `repo_ref`.
 - [ ] 🏠 **homelab:** the laptop is ready ([prerequisites](../server/homelab/hyperv/README.md#prerequisites-done-2026-10-27-unless-noted): Hyper-V on, WSL capped so the VM's 4 GB fits, `qemu-img` in WSL). For the tunnel, the Cloudflare token has **Cloudflare One Connector: cloudflared · Edit** (Account API Tokens), and `account_id` is in `envs/cloudflare/terraform.tfvars` ([its README](../envs/cloudflare/README.md#sandeepcloud-through-a-cloudflare-tunnel-sandeepcloud_origin)). SandeepCloud only: the Ad-Blocker's `dns.` stays DNS-only with its own certificate (step 7), so this path doesn't cover it.
-- [ ] At least the live sizes:
+- [ ] At least these sizes:
 
-  | Server | Live (AWS) | Minimum on the new cloud |
+  | Server | Live | Minimum on a new server |
   |---|---|---|
-  | SandeepCloud | t3.small: 2 vCPU, 2 GiB, 30 GB disk, 1 GB swap (`bootstrap.sh` makes it) | 2 vCPU, 2 GiB, 30 GB. 4 GiB is more comfortable: the live box uses about half its swap |
-  | Ad-Blocker | t3.micro: 2 vCPU, 1 GiB, 25 GB disk | 1 vCPU, 1 GiB, 20 GB |
-
-- [ ] **Never the SRI account.** Check the account or subscription ID in the provider config before the first plan.
+  | SandeepCloud | Hyper-V VM: 2 vCPU, 4 GiB, 60 GB disk (14 GB used), 1 GB swap (`bootstrap.sh` makes it) | 2 vCPU, 4 GiB, 30 GB, x64 |
+  | Ad-Blocker | Dark (was 2 vCPU, 1 GiB, 25 GB on AWS) | 1 vCPU, 1 GiB, 20 GB, and a public IP with 80/443 open |
 
 ### The keys are at hand (password manager)
 
@@ -65,36 +101,70 @@ These open the backups, so the backups can't hold them. [`server/backup/README.m
 
 - [ ] The **restic password** (and its offline copy).
 - [ ] The **R2 values** for each server's `/etc/restic/r2.env`: repository URL and the bucket-scoped token.
-- [ ] The **rest-server password** for each server's `/etc/restic/homelab.env` (only needed after the move, for the weekly homelab copy).
-- [ ] The **SSH public key** for the first login (the Terraform variable `ssh_public_key`; 🏠 `-SshPublicKey`).
+- [ ] The **rest-server login** for each server's `/etc/restic/homelab.env` (for the weekly homelab copy, and for `--from homelab`).
+- [ ] The **SSH public key** for the first login (☁️ `ssh_public_key` in `terraform.tfvars`; 🏠 `-SshPublicKey`).
 - [ ] 🏠 Nothing to keep for the tunnel: its token is copied from the dashboard on the day (step 2) and lives only on the VM.
 - [ ] The two **Cloudflare Terraform tokens** in `C:\Users\DSU\.secrets\`: the zone token and the R2 state token ([`envs/cloudflare/README.md`](../envs/cloudflare/README.md)).
 - [ ] Logins for the **Tailscale admin console**, the **Cloudflare dashboard** and the **Wazuh dashboard**.
 
+**Fire drill only,** so the copy can read the backups but can't change anything:
+
+- [ ] A **read-only R2 token**: Cloudflare dashboard → R2 → API Tokens → Manage → create one with **Object Read only**, applied to the backup bucket only, with an expiry a few days out. The drill's `r2.env` gets this one, never the live server's token.
+- [ ] The **Tailscale policy** knows `tag:drill`. Add these four pieces in the admin console → Access controls (the editor runs the tests when you save):
+
+  ```jsonc
+  // in "tagOwners"
+  "tag:drill": ["autogroup:admin"],
+
+  // in "tests": the drill copy reaches nothing on the homelab or the live server
+  {
+    "src":   "tag:drill",
+    "proto": "tcp",
+    "deny":  ["wazuh-laptop:22", "wazuh-laptop:443", "wazuh-laptop:1514", "wazuh-laptop:8000",
+              "sandeepcloud:22", "sandeepcloud:443", "sandeepcloud:3001"],
+  },
+
+  // in "ssh": your own devices can log in to it as ubuntu
+  {
+    "action": "accept",
+    "src":    ["autogroup:member"],
+    "dst":    ["tag:drill"],
+    "users":  ["ubuntu"],
+  },
+
+  // in "grants", ONLY for a restore with --from homelab. Take 8000 out of the "deny" list
+  // above while it's there, and remove it after the drill
+  { "src": ["tag:drill"], "dst": ["wazuh-laptop"], "ip": ["tcp:8000"] },
+  ```
+
+  Your own devices already reach the drill copy through the existing `autogroup:member` grant. Nothing gives `tag:drill` access to anything, and that's the point.
+
 ### The backups are fresh
 
-On each old server, both should show a run from the last 24 hours that ended in `success`:
+While the old server still runs, both should show a run from the last 24 hours that ended in `success`. In cases A and B, the snapshot list on the new server (step 4) shows how old the newest one is.
 
 ```bash
 sudo restic-target r2 snapshots --host "$(hostname)" --latest 3
 systemctl show restic-backup@r2 -p Result,ExecMainExitTimestamp
 ```
 
-### DNS is ready to move fast
+### DNS is ready to move fast (only if a server gets a public IP)
 
-The zone is in Terraform: [`envs/cloudflare/`](../envs/cloudflare/), imported 2026-10-26, with state in R2. Every DNS step in this runbook is a value in `envs/cloudflare/terraform.tfvars`, then a plan and an apply. Run them from a **fresh PowerShell window** with the tokens loaded, as in [its README, step 4](../envs/cloudflare/README.md#4-plan-in-a-fresh-powershell-window). That means not the window used for AWS, whose `AWS_*` variables clash with the R2 keys.
+Skip this for the tunnel: cases A and B, and the drill, change no DNS.
+
+The zone is in Terraform: [`envs/cloudflare/`](../envs/cloudflare/), imported 2026-10-26, with state in R2. Every DNS step in this runbook is a value in `envs/cloudflare/terraform.tfvars`, then a plan and an apply. Run them from a **fresh PowerShell window** with the tokens loaded, as in [its README, step 4](../envs/cloudflare/README.md#4-plan-in-a-fresh-powershell-window). Use a new window, so no other `AWS_*` variables clash with the R2 keys.
 
 - [ ] **Check for drift:** `terraform plan` → `No changes.` If it isn't, someone changed the zone in the dashboard. Bring the code back in line first, so step 7's plan shows only the move.
-- [ ] **Lower `dns.`'s TTL**, at least **5 minutes** before the move (one old TTL). In `terraform.tfvars`, set `adblocker_ttl = 60`, then plan: exactly **1 to change**, the `dns` record's `ttl` going from `1` to `60`. Apply. It's DNS-only, so resolvers cache its address for the full TTL. The 5 proxied SandeepCloud records need nothing: Cloudflare answers with its own addresses, so a new origin IP takes effect as soon as it's applied.
+- [ ] **Lower `dns.`'s TTL** (Ad-Blocker only, once it has a record again), at least **5 minutes** before the move (one old TTL). In `terraform.tfvars`, set `adblocker_ttl = 60`, then plan: exactly **1 to change**, the `dns` record's `ttl` going from `1` to `60`. Apply. It's DNS-only, so resolvers cache its address for the full TTL. The 5 proxied SandeepCloud records need nothing: Cloudflare answers with its own addresses, so a new origin IP takes effect as soon as it's applied.
 - [ ] **The email records don't move:** 3 MX, SPF, DKIM, DMARC, the Google TXT and the routing rules. They're in the same Terraform, protected by `prevent_destroy`. A plan line that touches any of them during a move means something is wrong: stop and read it.
 
-### Fire drill only: pick a scratch place
+### Fire drill only: a scratch place
 
-Use a scratch region, resource group or project, so nothing there can touch the live servers. Cloudflare DNS isn't changed in a drill: don't touch `envs/cloudflare` at all.
+`envs/azure-drill` puts everything in its own resource group, so nothing there can touch the live server. Cloudflare DNS isn't changed in a drill: don't touch `envs/cloudflare` at all.
 
 ## 1. Freeze the old servers (real move only)
 
-**Skip this in a drill.** The goal: one final backup that holds everything, and nothing on the old server that would clash with the new one (the same Wazuh agent, the same backup repository, the same bots).
+**Skip this in a drill**, and in cases A and B, where the old server is already gone. The goal: one final backup that holds everything, and nothing on the old server that would clash with the new one (the same Wazuh agent, the same backup repository, the same bots).
 
 **SandeepCloud** (`ssh sandeepcloud`):
 
@@ -130,19 +200,7 @@ The maintenance flag lives in Nextcloud's `config.php`, so it is **in the backup
 
 ## 2. Build the new servers
 
-🔌 **provider:** the commands depend on the root module. The pattern is the same as the archived [`archive/aws/envs/prod/README.md`](../archive/aws/envs/prod/README.md), from PowerShell:
-
-```powershell
-cd envs/<provider>
-terraform init "-backend-config=backend.hcl"
-terraform plan -out tfplan      # Claude reviews it: only creates, nothing marked -/+ or destroy
-terraform apply tfplan
-terraform output                # the new public IPs
-```
-
-- Set `provision_repo_ref` (or whatever the module calls it) to the SHA of the commit being used: `git rev-parse origin/main`.
-- Either server can be built alone with its `enable_*` switch.
-- **AWS** is no longer a target: the AWS code was archived on 2026-12-09 (`archive/aws/`). Reusing it means copying it out, a fresh `bootstrap/` state bucket in the new account, and a `user_data` input on `web-host`.
+☁️ **Azure:** [`envs/azure-drill/README.md`](../envs/azure-drill/README.md#build-sandeep-powershell) has the commands. The plan must say **10 to add** and nothing else; Claude reviews it before the apply. In case B, use the same code: only the restore command and the Tailscale tag differ.
 
 🏠 **homelab:** no Terraform for the server. On the laptop, in an admin PowerShell:
 
@@ -151,18 +209,28 @@ cd <repo>\server\homelab\hyperv
 .\New-SandeepCloudVM.ps1 -RepoRef <full commit SHA from main> -SshPublicKey "<contents of your .pub file>"
 ```
 
-It prints the VM's address on the Default Switch (for example `172.27.48.5`). The VM has no public IP, so the sites reach it through the tunnel. Create the tunnel now, days ahead if you like, since it moves no DNS: the **first of the two applies** in [the Hyper-V README](../server/homelab/hyperv/README.md#switch-the-sites-to-the-tunnel) (`sandeepcloud_origin = "tunnel"`, a `-target` plan, **2 to add**). After step 3, run `tunnel-up.sh` on the VM with the token from the dashboard and wait for **Healthy**.
+It prints the VM's address on the Default Switch (for example `172.27.48.5`).
+
+**Pin its MAC address.** The live VM has a static MAC, because with a dynamic one the Default Switch's own adapter has taken the same address and cut the VM off. The build script doesn't do this yet. With the VM off, read the address it already has and make it static. Two VMs must never share one, so a parallel VM keeps its own:
+
+```powershell
+Stop-VM sandeepcloud
+$mac = (Get-VMNetworkAdapter -VMName sandeepcloud).MacAddress
+Set-VMNetworkAdapter -VMName sandeepcloud -StaticMacAddress $mac
+Start-VM sandeepcloud
+```
+
+The VM has no public IP, so the sites reach it through the tunnel. If the tunnel already exists (it has since 2026-10-28), there's nothing to create: go to step 3, and run `tunnel-up.sh` only at step 7. If it doesn't, create it now, days ahead if you like, since it moves no DNS: the **first of the two applies** in [the Hyper-V README](../server/homelab/hyperv/README.md#switch-the-sites-to-the-tunnel) (`sandeepcloud_origin = "tunnel"`, a `-target` plan, **2 to add**). Then run `tunnel-up.sh` on the VM after step 3, with the token from the dashboard, and wait for **Healthy**.
 
 > [!WARNING]
-> With `sandeepcloud_origin = "tunnel"` in tfvars, a plan **without** `-target` moves the 4 records to the tunnel. Until step 7, only run targeted plans in `envs/cloudflare`.
+> While the records still point at a public IP, a plan with `sandeepcloud_origin = "tunnel"` and **without** `-target` moves the 4 records to the tunnel. Until step 7, only run targeted plans in `envs/cloudflare`.
 
 ## 3. Wait for cloud-init
 
 The first login happens before Tailscale is up, so it needs one of these:
 
-- **The provider's serial console** (preferred: no firewall change), or
-- **Port 22 from your own IP only**, added for this step and removed after step 5. Tailscale SSH takes over from there.
-- 🏠 **homelab:** a jump through the laptop, the only machine that can reach the Default Switch: `ssh -J homelab -i ~/.ssh/homelab_ed25519 ubuntu@<VM address>` from the home PC. No firewall change.
+- ☁️ **Azure: port 22 from your own IP only**, which `ssh_source_ip` in `terraform.tfvars` opens. `terraform output -raw first_login` prints the command. It's closed again after step 5. (The serial console doesn't help here: `ubuntu` has no password.)
+- 🏠 **homelab:** a jump through the laptop, the only machine that can reach the Default Switch: `ssh -J homelab -i ~/.ssh/homelab_ed25519 ubuntu@<VM address>` from the Dell. No firewall change.
 
 ```bash
 ssh ubuntu@<NEW_IP>
@@ -176,21 +244,19 @@ If the marker is missing, read `/var/log/cloud-init-output.log`. A failed `runcm
 sudo /home/ubuntu/SandeepCloud-IAC/server/provision/bootstrap.sh <host>
 ```
 
-🔌 **provider:** Oracle's Ubuntu images add their own iptables rules. Check that 80/443 get through before going further.
-
 ## 4. Fill in the keys
 
 From the password manager, on each new server:
 
 ```bash
-sudo nano /etc/restic/r2.env                                                   # repository URL and R2 token
+sudo nano /etc/restic/r2.env                                                   # repository URL and R2 token (drill: the read-only one)
 sudo install -m 0600 /dev/null /etc/restic/password && sudo nano /etc/restic/password
-sudo restic-target r2 snapshots --host <host> --latest 1                       # proves the keys work
+sudo restic-target r2 --no-lock snapshots --host <host> --latest 1             # proves the keys work
 ```
 
-`homelab.env` can wait until step 9 (real move) or be skipped (drill).
+`homelab.env` can wait until step 9 (real move) or be skipped (drill), unless you restore with `--from homelab`. Then fill in `homelab.env` instead of `r2.env`.
 
-Then make a **Tailscale auth key**: admin console → Settings → Keys → generate, **one-off, pre-approved, tag `tag:server`**. Keep it at hand for the next step. It's used once and expires on its own.
+Then make a **Tailscale auth key**: admin console → Settings → Keys → generate, **one-off, tag `tag:server`** (and **Pre-approved**, if the page offers it). For a **drill**, pick **`tag:drill`** and turn on **Ephemeral**, so the node disappears by itself after the teardown. Keep the key at hand for the next step. It works once.
 
 ## 5. Restore
 
@@ -199,31 +265,34 @@ sudo /home/ubuntu/SandeepCloud-IAC/server/provision/restore.sh <host>           
 sudo /home/ubuntu/SandeepCloud-IAC/server/provision/restore.sh --drill <host>    # fire drill
 ```
 
-Add a snapshot ID as the last argument to restore something other than the latest one (in the real move, the one noted in step 1 should be the latest).
+- **Another snapshot:** add its ID as the last argument. By default it takes the latest (in a planned move, the one noted in step 1). Either way it pins that one ID, so the files and the Nextcloud volume come from the same backup.
+- **R2 is down, or its copies are bad:** add `--from homelab` before the host, to use the weekly copy on the laptop. It's reachable over Tailscale only, so the script joins the tailnet first.
 
 It asks for the Tailscale auth key, then works through it in order. [`server/provision/README.md`](../server/provision/README.md#️-what-restoresh-does) has each step:
 
-1. Checks: bootstrap done, keys filled in, R2 answers, no containers running.
-2. Joins Tailscale as `tag:server` with Tailscale SSH. It's a **new node with a new Tailscale IP**, probably named `<host>-1` while the old node exists.
+1. Checks: bootstrap done, keys filled in, the snapshot exists, nothing on the server yet.
+2. Joins Tailscale with Tailscale SSH: as `tag:server`, probably named `<host>-1` while the old node exists, or in a drill as `<host>-drill` with `tag:drill`. It's a **new node with a new Tailscale IP**.
 3. Restores the files, then fixes the group owners that differ on a fresh install.
-4. **SandeepCloud:** clones the wiki, pulls the images, restores the Nextcloud volume, imports the newest MariaDB dump, starts everything (Kuma included) and re-adds `tailscale serve` for Kuma.
+4. **SandeepCloud:** clones the wiki (if that fails, it goes on without it and prints how to add it later), pulls the images, restores the Nextcloud volume, imports the newest MariaDB dump, starts everything (Kuma included) and re-adds `tailscale serve` for Kuma.
    **Ad-Blocker:** installs the nginx config, then starts AdGuard Home.
 5. Starts the Wazuh agent with the restored identity (not with `--drill`).
-6. Turns on the backup timers (not with `--drill`).
+6. Turns on the backup timers whose keys are filled in (not with `--drill`).
+7. Writes `/var/lib/sandeepcloud-provision/restore.info`: snapshot ID, database dump, repo commit, start and end time, and the image digests. Copy it into the build log.
 
-If it stops, fix the cause and look at what it already did before running it again. The early checks refuse a server where containers are already running. For SandeepCloud, `docker compose -f /home/ubuntu/sandeepcloud/docker-compose.yml down` (without `-v`) gets back to that point.
+If it stops, fix the cause and look at what it already did before running it again. It refuses a server that already has containers, Docker volumes or `/home/ubuntu/sandeepcloud`. On a new server the clean way is to [rebuild the VM](../envs/azure-drill/README.md#start-again-on-a-clean-server) and start at step 3.
 
-**Real restore on a server that was drilled** (how the 🏠 move ran): reset it first, so the final snapshot lands on empty volumes. Tailscale, the keys and the tunnel stay as they are.
+**Real restore on a server that was drilled:** don't. Since 2026-12-20 `--drill` masks the tunnel, blocks container traffic and leaves a marker, so build a fresh VM instead. **Repeating a real restore** on the same server (how the 🏠 move ran): reset it first, so the snapshot lands on empty volumes. Tailscale, the keys and the tunnel stay as they are.
 
 ```bash
 cd /home/ubuntu/sandeepcloud && sudo docker compose down -v
 sudo docker compose -f /home/ubuntu/uptime-kuma/docker-compose.yml down -v
+cd / && sudo mv /home/ubuntu/sandeepcloud /home/ubuntu/sandeepcloud.old   # restore.sh wants it gone
 sudo tailscale serve --tcp=3001 off
 sudo tailscale serve --https=3443 off
 sudo /home/ubuntu/SandeepCloud-IAC/server/provision/restore.sh sandeepcloud
 ```
 
-**Close port 22** now if step 3 opened it. From here on, use `ssh <host>-1` (or the new Tailscale name) over Tailscale. `restore.sh` keeps the first-login key next to the restored `authorized_keys`, so step 3's way in still works as a fallback.
+**Close port 22** now if step 3 opened it ([☁️ how](../envs/azure-drill/README.md#close-port-22-once-tailscale-ssh-works)). From here on, use `ssh ubuntu@<host>-1` (drill: `ubuntu@<host>-drill`) over Tailscale. `restore.sh` keeps the first-login key next to the restored `authorized_keys`, so step 3's way in still works as a fallback.
 
 ## 6. Test before DNS moves
 
@@ -238,7 +307,7 @@ docker exec -u www-data sandeepcloud_nextcloud_1 php occ files:scan --all
 docker ps --format 'table {{.Names}}\t{{.Status}}'      # all up, db and nextcloud healthy
 ```
 
-Its firewall lets only Cloudflare in (🏠: it has no public IP at all), so test it **over the tailnet**, from the laptop, with its new Tailscale IP:
+Nothing from the internet can reach it directly, so test it **over the tailnet**, from the laptop, with its new Tailscale IP:
 
 ```bash
 for h in sandeeppokharel.com.np www.sandeeppokharel.com.np drive.sandeeppokharel.com.np wiki.sandeeppokharel.com.np sentry.sandeeppokharel.com.np; do
@@ -258,9 +327,26 @@ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' \
 
 Expect `200 application/dns-message`. The certificate check passes without `-k`, because the Let's Encrypt certificate came back with the backup.
 
-**Fire drill:** this is the end of the drill restore. Go to [Fire drill teardown](#-fire-drill-teardown).
+**Nextcloud needs more than a status code.** Over the tailnet, log in and open a recent file. Your normal browser refuses the origin certificate (the site sends HSTS, so there's no "continue anyway"). Use a throwaway browser profile that sends only this name to the new server:
 
-## 7. Move DNS
+```powershell
+$ip = "<NEW_TAILSCALE_IP>"
+& "C:\Program Files\Google\Chrome\Application\chrome.exe" "--user-data-dir=$env:TEMP\drill-browser" "--host-resolver-rules=MAP drive.sandeeppokharel.com.np $ip" --ignore-certificate-errors --no-first-run https://drive.sandeeppokharel.com.np/
+```
+
+Use that window for this test only, since it skips certificate checks. Then close it and delete the profile: `Remove-Item -Recurse "$env:TEMP\drill-browser"`.
+
+**Fire drill:** then reboot the copy once and run `sudo sandeepcloud-drill-egress status` (must say `OK`). This is the end of the drill restore. Go to [Fire drill teardown](#-fire-drill-teardown).
+
+## 7. Go live
+
+**Through the tunnel (cases A and B, and any move while the tunnel exists): no DNS change.** Stop the tunnel on the old server if it still runs (`sudo systemctl disable --now cloudflared-tunnel`), then on the new one:
+
+```bash
+sudo /home/ubuntu/SandeepCloud-IAC/server/provision/tunnel-up.sh      # asks for the token (dashboard → Networking → Tunnels)
+```
+
+The dashboard should show **one** replica and **Healthy**. Go to step 8. The rest of this step is only for a server with its own public IP, or for the first switch to the tunnel.
 
 One variable per server, in `envs/cloudflare/terraform.tfvars`. Moving only one server? Change only its line.
 
@@ -280,7 +366,7 @@ terraform plan -out tfplan
 - Ad-Blocker: exactly 1 (`dns`).
 - `Plan: 0 to add, 4 (or 1, or 5) to change, 0 to destroy.` No `-/+`, no email record, no routing rule. The server records have no `prevent_destroy` (the tunnel switch has to replace them), so a stray replacement would run: stop at any `-/+`. The email records keep `prevent_destroy`.
 
-🏠 **homelab:** there's no IP to set. This is the tunnel's **second apply**: with `sandeepcloud_origin = "tunnel"` already in tfvars and the tunnel **Healthy**, a full `terraform plan -out tfplan`. Expect **`4 to add, 0 to change, 4 to destroy`**: the apex, `drive`, `wiki` and `sentry` go from A records to proxied CNAMEs to `<tunnel-id>.cfargotunnel.com` (the provider can't change a record's type in place). `www` doesn't change, and nothing else may appear. Read the 4 replacements out loud, then apply.
+🏠 **First switch to the tunnel:** there's no IP to set. This is the tunnel's **second apply**: with `sandeepcloud_origin = "tunnel"` already in tfvars and the tunnel **Healthy**, a full `terraform plan -out tfplan`. Expect **`4 to add, 0 to change, 4 to destroy`**: the apex, `drive`, `wiki` and `sentry` go from A records to proxied CNAMEs to `<tunnel-id>.cfargotunnel.com` (the provider can't change a record's type in place). `www` doesn't change, and nothing else may appear. Read the 4 replacements out loud, then apply.
 
 ```powershell
 terraform apply tfplan
@@ -304,52 +390,57 @@ From the laptop, with normal DNS (no `--resolve`):
 - [ ] **Wazuh:** both agents show **Active** in the Wazuh dashboard, under their old agent IDs. Container events arrive too: wait a minute after the agent starts, run `docker exec <any container> true`, and look for rule 87907 from that agent (health checks are silenced on the manager by tuning rules 100102–100113).
 - [ ] **Beszel** (after step 9 reinstalls it): SandeepCloud is green, and **All Containers** lists its 9 containers with live readings.
 - [ ] **Backups:** `systemctl list-timers 'restic-backup-*'` shows the R2 timer for tonight. After the first nightly run, `systemctl show restic-backup@r2 -p Result` is `success`.
-- [ ] **Ad-Blocker certificate renewal:** `sudo certbot renew --dry-run` passes. The certificate restored from the backup expires 2026-12-26, so certbot renews it from about 2026-11-26 on, through port 80 on whichever server DNS points at.
+- [ ] **Ad-Blocker certificate renewal:** `sudo certbot renew --dry-run` passes. The certificate in the backup expires 2026-12-26, so after that date it has to be renewed (through port 80, once DNS points at the new server) before DoH works.
 
 ## 9. Clean up
 
-- [ ] **Tailscale:** free the name first. While the old server is kept as the way back, **rename** its node (for example `<host>-aws`) instead of deleting it: a deleted node can't rejoin when that server starts again, and it has no port 22. Delete it once the old server is gone. Then rename the new node (`<host>-1` → `<host>`), so `ssh sandeepcloud` and `ssh adblocker` reach the new servers.
+- [ ] **Tailscale:** free the name first. While the old server is kept as the way back, **rename** its node (for example `<host>-old`) instead of deleting it: a deleted node can't rejoin when that server starts again, and it has no port 22. Delete it once the old server is gone. Then rename the new node (`<host>-1` → `<host>`), so `ssh sandeepcloud` and `ssh adblocker` reach the new servers.
 - [ ] **Anything pinned to the old Tailscale IPs:** the homelab watcher's Uptime Kuma check, and any `~/.ssh/config` entry that uses an IP instead of the name.
 - [ ] **Beszel (SandeepCloud only):** `restore.sh` doesn't install the resource agent, so reinstall it from the Homelab working folder, on the Dell, after the rename above (both scripts SSH to `sandeepcloud`):
-  1. `scripts\install-beszel-sandeepcloud.sh` pins the old Tailscale IP in its address check and in `LISTEN=`. It refuses to run on a new IP, so change both lines to the new IP first, then read the diff.
-  2. `scripts\install-beszel-sandeepcloud.ps1`, pasting the public key from the hub's **Add System** dialog (the hub's key; it doesn't change).
-  3. `scripts\enable-beszel-containers.ps1 -Target SandeepCloud` for the container stats.
-  4. In the dashboard, **edit** the SandeepCloud system's Host/IP to the new Tailscale IP, so its history stays. Don't add a second system.
+  1. `scripts\install-beszel-sandeepcloud.ps1`, pasting the public key from the hub's **Add System** dialog (the hub's key; it doesn't change). It reads the server's Tailscale IP itself.
+  2. `scripts\enable-beszel-containers.ps1 -Target SandeepCloud` for the container stats.
+  3. In the dashboard, **edit** the SandeepCloud system's Host/IP to the new Tailscale IP, so its history stays. Don't add a second system.
 - [ ] **Homelab backups:** fill in `/etc/restic/homelab.env` on each new server, then `sudo systemctl enable --now restic-backup-homelab.timer`. The next Sunday run should end in `success`.
 - [ ] **DNS TTL:** set `dns.` back to Auto. In `terraform.tfvars`, remove `adblocker_ttl` (or set it to `1`), then plan: exactly 1 to change, the `ttl` going from `60` to `1`. Apply, then `terraform plan` → `No changes.`
-- [ ] **Old servers:** **stop** them (don't terminate) and keep them for at least a week as the way back, until the new server's first nightly and weekly backups have passed. Then decommission them as a reviewed change. On AWS, `prevent_destroy` and termination protection have to come off first, so it's its own PR and plan, with every `destroy` line read out loud. If the account is closing anyway, stopping them is enough: the account closure removes them.
-- [ ] **Wazuh's CloudTrail feed:** once the AWS account is gone, turn off the AWS module on the Wazuh manager (it reads the old trail bucket).
+- [ ] **Old server:** **stop** it (don't delete it), turn off its automatic start (`Set-VM <name> -AutomaticStartAction Nothing`), and keep it for at least a week as the way back, until the new server's first nightly and weekly backups have passed. Stop means off: a running old VM would start its tunnel, bots and backups again.
 - [ ] **Record the times** in the table at the top, and append the run to the build log.
 
 ## ↩️ Rolling back
 
-Possible until people write to the new Nextcloud. After that, rolling back loses those writes.
+Possible until people write to the new Nextcloud. After that, rolling back loses those writes, or you copy them over by hand first.
 
-0. If the old server was stopped, start it again first (on AWS: `aws ec2 start-instances`, Sandeep). Its EIP stays, so the old IP still holds, and its renamed Tailscale node comes back with it.
-1. Point DNS back: put the old IPs back in `envs/cloudflare/terraform.tfvars`, then plan (the same 4 or 1 `content` updates, in reverse) and apply. 🏠 From the tunnel, set `sandeepcloud_origin = "ip"` with `sandeepcloud_ip` = the old IP: the plan replaces the 4 CNAMEs with A records again (**4 to add, 4 to destroy**) and **deletes the tunnel**, so going back to the VM later needs a new tunnel and token. The old IPs are in the build log entry for the move and in vault note 01. In an emergency without Terraform at hand, edit the same records in the Cloudflare dashboard, then run `terraform plan` afterwards and set the variables to match.
-2. On the old SandeepCloud: `occ maintenance:mode --off`, then `docker start uptime-kuma`.
-3. On both old servers: `sudo systemctl enable --now restic-backup-r2.timer restic-backup-homelab.timer`, then `sudo systemctl start wazuh-agent`.
-4. On the new servers: `sudo systemctl stop wazuh-agent` and `sudo systemctl disable --now restic-backup-r2.timer restic-backup-homelab.timer`, so they stop writing to the same agent ID and the same backup repository. Then tear them down.
-5. Delete the new Tailscale nodes.
+**Where back is:** the old VM, stopped but kept as `sandeepcloud-old` for at least a week (never `Remove-VM` before that). If the old VM is what failed, there is nothing to roll back to: restore an older snapshot onto a fresh VM instead (step 5, with its ID).
+
+**Only one server may be live at any moment.** Two would share the tunnel's traffic, the Wazuh identity and the backup repository. So stop the new one first:
+
+1. On the **new** server: `sudo systemctl disable --now cloudflared-tunnel wazuh-agent restic-backup-r2.timer restic-backup-homelab.timer`. The sites are down from here.
+2. Start the **old** VM (`Start-VM sandeepcloud-old`). If step 7 turned its tunnel off, run `sudo systemctl enable --now cloudflared-tunnel` there. Wait for **Healthy**, with one replica.
+3. On the old server, undo step 1 if it ran: `docker exec -u www-data sandeepcloud_nextcloud_1 php occ maintenance:mode --off`, `docker start uptime-kuma`, `sudo systemctl enable --now restic-backup-r2.timer restic-backup-homelab.timer` and `sudo systemctl start wazuh-agent`.
+4. Check the sites (step 8), then rename the Tailscale nodes back.
+5. Turn the new server off and keep it off (`Set-VM <name> -AutomaticStartAction Nothing`) until you're sure, then destroy it. Give the old VM its automatic start back: `Set-VM sandeepcloud-old -AutomaticStartAction Start -AutomaticStartDelay 60`.
+
+**If the move changed DNS** (a server with a public IP), also put the old values back in `envs/cloudflare/terraform.tfvars`, plan, and apply. Going from the tunnel back to `sandeepcloud_origin = "ip"` replaces the 4 CNAMEs (**4 to add, 4 to destroy**) and **deletes the tunnel**, so coming back later needs a new tunnel and token. Without Terraform at hand, edit the same records in the dashboard, then make the variables match.
 
 ## 🔥 Fire drill teardown
 
 The drill skips steps 1, 7 and 9, and `--drill` leaves the Wazuh agent and the backup timers off. To finish:
 
-1. Note the times and anything that broke.
-2. Destroy the scratch servers with Terraform (scratch resources have no `prevent_destroy` to remove, or the drill config turns it off).
-3. Delete the drill's Tailscale nodes (`<host>-1`) in the admin console.
-4. Remove any firewall rule step 3 added.
-5. Fix this runbook and the scripts from what broke, in a PR.
+1. Note the times and anything that broke, and copy `/var/lib/sandeepcloud-provision/restore.info` into the build log.
+2. [Destroy the Azure VM](../envs/azure-drill/README.md#destroy). Its disk holds a full copy of your data, so don't leave it for later. `az group exists --name rg-sandeepcloud-drill` must say `false`.
+3. Tailscale: the ephemeral node `<host>-drill` disappears about an hour after the VM is gone. If it's still listed, delete it. Remove the temporary `tcp:8000` grant if you added it.
+4. Cloudflare: delete the read-only R2 token.
+5. Check the live server: the sites answer, and tonight's backup ends in `success`.
+6. Fix this runbook and the scripts from what broke, in a PR.
 
 The drill is also where these get tried, since a mistake there can't break a live server:
 
-- Port-restricted egress (80/443, 53/853, NTP, Tailscale UDP 41641 and 3478) instead of all-outbound. If everything still works, the `AVD-AWS-0104` skip can go.
+- Port-restricted egress (80/443, 53/853, NTP, Tailscale UDP 41641 and 3478) instead of all-outbound. Try it after the restore has passed, so a wrong rule doesn't get mixed up with a restore problem. (The wiki's git clone also needs TCP 22.)
 
 ## 🧭 Not in code yet
 
 | Missing | Effect on this runbook | Tracked as |
 |---|---|---|
-| Compute module for Azure (fire drill) | Step 2 has no commands yet | Phase 5/6, after the house move |
-| The Beszel agent in `provision/` | Step 9 reinstalls it by hand, and its installer pins the old Tailscale IP | Open: read `tailscale ip -4` instead, or move the installer into `server/` |
-| A run on a cloud server | The 🏠 path ran for real on 2026-10-28 (SandeepCloud). The 🔌 steps and the Ad-Blocker's move are checked only by reading | Phase 6 fire drill, due 2026-12-13 |
+| The Beszel agent in `provision/` | Step 9 reinstalls it by hand from the Homelab folder | Open |
+| A static MAC in `New-SandeepCloudVM.ps1` | Step 2 sets it by hand | Open |
+| Starting Nextcloud when another app's image can't be pulled | `restore.sh` stops at the pull. Fix the image or the registry login, then start again on a clean VM | Open (audit finding 5) |
+| A run on a cloud server | The 🏠 path ran for real on 2026-10-28 (SandeepCloud). The ☁️ steps and the Ad-Blocker's move haven't run yet: the Terraform is tested offline and `restore.sh` in a sandbox | Phase 6 fire drill |

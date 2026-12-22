@@ -104,7 +104,7 @@ sudo LIVE_DB= ~/SandeepCloud-IAC/server/backup/test-db-import.sh               #
 
 It exits 0 when the dump imports with no errors and every table comes back. Differences from live are listed, not failed, because live keeps changing after the 05:30 dump.
 
-For a whole new server, [`../provision/restore.sh`](../provision/README.md) does all of this in order. The full rebuild order (Terraform, cloud-init, restore, DNS) goes in `docs/RUNBOOK-migrate.md`.
+For a whole new server, [`../provision/restore.sh`](../provision/README.md) does all of this in order, from R2 or, with `--from homelab`, from the weekly copy. The full rebuild order (Terraform, cloud-init, restore, DNS) goes in `docs/RUNBOOK-migrate.md`.
 
 ## 🧭 Choices and limits
 

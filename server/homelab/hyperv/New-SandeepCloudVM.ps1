@@ -111,6 +111,10 @@ Write-Host "OK: $image"
 # --- OS disk: qcow2 -> dynamic VHDX, then grown (cloud-init grows the root partition) ----
 Write-Step "OS disk ($DiskGB GB)"
 $osDisk = Join-Path $vmDir "$Server.vhdx"
+# A renamed old VM can still use the disk at this path, and qemu-img would overwrite it
+if (Test-Path $osDisk) {
+    throw "$osDisk already exists. Keeping an old VM? Build this one elsewhere: -VmRoot C:\homelab\vms-new"
+}
 $wslImage = (wsl.exe -d $WslDistro --exec wslpath -u $image).Trim()
 $wslDisk = (wsl.exe -d $WslDistro --exec wslpath -u $osDisk).Trim()
 wsl.exe -d $WslDistro --exec qemu-img convert -f qcow2 -O vhdx -o subformat=dynamic $wslImage $wslDisk
