@@ -10,12 +10,14 @@
 # - archive/aws/ is frozen and not watched.
 #
 # Before merging:
-# - Terraform: Sandeep runs `terraform plan` in envs/cloudflare and, once the
-#   Ad-Blocker is built, envs/azure-adblocker. Both say "No changes." (only the
-#   lock file and constraint change).
+# - Terraform: Sandeep runs `terraform plan` in envs/cloudflare and
+#   envs/azure-adblocker. Both say "No changes." (only the lock file and
+#   constraint change).
 # - Docker (server/): the VM has to match main, so a merged image bump gets
 #   deployed on the VM in the same session (pull + up -d, Sandeep's go) and
-#   recorded in the vault IaC notes.
+#   recorded in the vault IaC notes. An AdGuard Home bump goes to the
+#   Ad-Blocker server the same way. Read its notes first: since v1, a minor
+#   release can break things.
 
 version: 2
 
@@ -87,8 +89,4 @@ updates:
       - dependency-name: "mariadb"
         update-types: ["version-update:semver-major"]
       - dependency-name: "redis"
-        update-types: ["version-update:semver-major"]
-      # The Ad-Blocker is dark and its restic backup holds an AdGuard Home
-      # 0.107 config: take v1 when it is restored, tested (#54 closed 2026-12-10).
-      - dependency-name: "adguard/adguardhome"
         update-types: ["version-update:semver-major"]

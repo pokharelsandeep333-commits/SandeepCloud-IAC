@@ -84,7 +84,7 @@ Open the dashboard at the address `restore.sh` printed. Move devices to `dns.` o
 
 - **Wazuh:** the old agent was deleted from the manager, so register this server as a new agent.
 - **Backups:** check that the first nightly run ends in `success`.
-- **AdGuard Home v1:** the restore starts v0.107.80, the version the backup came from. Update to v1 as its own change once this works.
+- **AdGuard Home:** the restore starts the version pinned in `server/adblocker/adguardhome/docker-compose.yml`. v1 reads a 0.107 config and upgrades it by itself (done live 2026-12-23).
 - **Uptime Kuma** moves here later, as its own change, once memory looks fine for a few days.
 
 ## Taking it down
