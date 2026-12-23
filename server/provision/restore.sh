@@ -347,15 +347,19 @@ EOF
     install -m 0644 "$repo/server/adblocker/nginx/sites-available/adguard" /etc/nginx/sites-available/
     ln -sfn ../sites-available/adguard /etc/nginx/sites-enabled/adguard
     rm -f /etc/nginx/sites-enabled/default
-    # nginx only reads the certificate when it starts or reloads, so reload it after each renewal
+    # nginx and AdGuard (port 853) only read the certificate when they start or reload, so reload
+    # both after each renewal
     install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
-    printf '#!/bin/sh\nsystemctl reload nginx\n' >/etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+    printf '#!/bin/sh\nsystemctl reload nginx\ndocker kill --signal=HUP adguardhome\n' \
+      >/etc/letsencrypt/renewal-hooks/deploy/reload-nginx
     chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
     nginx -t
     systemctl reload nginx
     systemctl enable --now certbot.timer
 
     step "AdGuard Home"
+    systemctl daemon-reload
+    systemctl enable --now dot-limit.service
     docker compose -f "$repo/server/adblocker/adguardhome/docker-compose.yml" up -d
     if [ "$drill" = no ]; then
       # The dashboard, for the tailnet only. nginx has 443 on every address, so Serve uses 8443

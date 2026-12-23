@@ -1,8 +1,11 @@
 # AdGuard Home. On the live server this container was started with `docker run`,
 # not compose. This file is rebuilt from `docker inspect adguardhome` on
 # 2026-10-25 so a new server can start it the same way.
-# Only the web/DoH port is published, on localhost; host nginx terminates TLS
+# The web/DoH port is published on localhost only; host nginx terminates TLS
 # and proxies /dns-query to it (see ../nginx/).
+# 853 is DNS over TLS for Android's Private DNS (2026-12-23). AdGuard terminates that
+# TLS itself, so it reads the certificate of this one name, read-only. certbot's hook
+# sends it SIGHUP after a renewal, and dot-limit.service limits each address.
 # /opt/adguardhome/conf/AdGuardHome.yaml holds the admin password hash and the
 # filter settings: it goes in the encrypted backup, never in this repo.
 services:
@@ -13,7 +16,11 @@ services:
     command: ["--no-check-update", "-c", "/opt/adguardhome/conf/AdGuardHome.yaml", "-w", "/opt/adguardhome/work"]
     ports:
       - "127.0.0.1:8080:80"
+      - "853:853"
     volumes:
       - /opt/adguardhome/conf:/opt/adguardhome/conf
       - /opt/adguardhome/work:/opt/adguardhome/work
+      # live/ holds links into archive/, so it needs both
+      - /etc/letsencrypt/live/dns.sandeeppokharel.com.np:/etc/letsencrypt/live/dns.sandeeppokharel.com.np:ro
+      - /etc/letsencrypt/archive/dns.sandeeppokharel.com.np:/etc/letsencrypt/archive/dns.sandeeppokharel.com.np:ro
     network_mode: bridge

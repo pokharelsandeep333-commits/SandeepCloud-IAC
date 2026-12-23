@@ -1,13 +1,14 @@
 # envs/azure-adblocker/
 
-The **Ad-Blocker**: AdGuard Home on one small, long-lived VM on Azure for Students. DNS over HTTPS is public, and the dashboard isn't.
+The **Ad-Blocker**: AdGuard Home on one small, long-lived VM on Azure for Students. Encrypted DNS is public, and the dashboard isn't.
 
 | Address | Goes through | Who can reach it |
 |---|---|---|
-| `https://dns.sandeeppokharel.com.np/dns-query` | Public IP, nginx on 443 | Everyone |
+| `https://dns.sandeeppokharel.com.np/dns-query` (iPhone, browsers) | Public IP, nginx on 443 | Everyone |
+| `dns.sandeeppokharel.com.np` on 853, DNS over TLS (Android) | Public IP, AdGuard Home itself | Everyone |
 | `https://<machine>.<tailnet>.ts.net:8443`, the AdGuard dashboard | Tailscale Serve | Devices on the tailnet |
 
-Every other path on `dns.` answers 404. nginx limits each client to 30 requests a second.
+Every other path on `dns.` answers 404. nginx limits each client to 30 requests a second. On 853, `dot-limit.service` allows each address 50 connections and 200 packets a second.
 
 | What | Choice | Why |
 |---|---|---|
@@ -15,7 +16,7 @@ Every other path on `dns.` answers 404. nginx limits each client to 30 requests 
 | Size | `Standard_B2ats_v2`: 2 vCPU, 1 GiB, x64 | 750 free hours a month. `bootstrap.sh` adds 1 GB of swap |
 | Disk | 32 GiB Standard SSD | The old server had 25 GB |
 | Image | Canonical Ubuntu 26.04 LTS | Same as the old server. 24.04's nginx is too old for `http2 on;` |
-| Inbound | 443 and 80 from everywhere. Port 22 from one IP while `ssh_source_ip` is set | DNS over HTTPS; Let's Encrypt renewals and the redirect; the first login |
+| Inbound | 443, 853 and 80 from everywhere. Port 22 from one IP while `ssh_source_ip` is set | DNS over HTTPS; DNS over TLS; Let's Encrypt renewals and the redirect; the first login |
 | State | R2, next to `envs/cloudflare`'s | The server is long-lived |
 
 **Cost:** about **$6.50 a month** from the student credit: public IP $3.65, disk about $2.80 with its operations. The VM showed as free in the charges up to 2026-12-23. A budget emails you when the resource group reaches $8 in a month, or is forecast to pass $10. It only warns.
@@ -39,7 +40,7 @@ terraform init "-backend-config=backend.hcl"
 terraform plan -out tfplan
 ```
 
-**Expected:** `Plan: 13 to add, 0 to change, 0 to destroy.` Paste the plan for review, then:
+**Expected:** `Plan: 14 to add, 0 to change, 0 to destroy.` Paste the plan for review, then:
 
 ```powershell
 terraform apply tfplan
@@ -80,7 +81,12 @@ curl -s -o /dev/null -w '%{http_code}\n' https://dns.sandeeppokharel.com.np/
 
 Open the dashboard at the address `restore.sh` printed. Move devices to `dns.` only after all of this works.
 
-## 6. Afterwards
+## 6. Phones
+
+- **Android 9 or newer:** Settings, Network & internet, Private DNS, "Private DNS provider hostname": `dns.sandeeppokharel.com.np`.
+- **iPhone and iPad:** install [`adblocker-dns.mobileconfig`](../../server/adblocker/ios/adblocker-dns.mobileconfig) (Settings, General, VPN & Device Management). It holds the name only, so it keeps working if the server's IP changes.
+
+## 7. Afterwards
 
 - **Wazuh:** the old agent was deleted from the manager, so register this server as a new agent.
 - **Backups:** check that the first nightly run ends in `success`.
@@ -95,5 +101,5 @@ First set `enable_adblocker = false` in `envs/cloudflare` and apply. A record le
 
 | Check | Why it's accepted |
 |---|---|
-| `AZU-0047` open to the internet, `CKV_AZURE_160` port 80 | Public DNS over HTTPS is the product. Port 80 only answers Let's Encrypt and redirects |
-| `CKV_AZURE_119` / `AZU-0076` public IP on the network interface | `dns.` has to be reachable from the internet. Only 80 and 443 are open |
+| `AZU-0047` open to the internet, `CKV_AZURE_160` port 80 | Public encrypted DNS is the product. Port 80 only answers Let's Encrypt and redirects |
+| `CKV_AZURE_119` / `AZU-0076` public IP on the network interface | `dns.` has to be reachable from the internet. Only 80, 443 and 853 are open |

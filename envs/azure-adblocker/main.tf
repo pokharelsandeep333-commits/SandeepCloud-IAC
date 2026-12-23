@@ -42,12 +42,13 @@ resource "azurerm_network_security_group" "adblocker" {
   tags                = local.tags
 }
 
-#trivy:ignore:AZU-0047 reason: public DNS over HTTPS is the product; 80 is for Let's Encrypt and the redirect
+#trivy:ignore:AZU-0047 reason: public encrypted DNS is the product; 80 is for Let's Encrypt and the redirect
 resource "azurerm_network_security_rule" "public" {
   #checkov:skip=CKV_AZURE_160:Port 80 only answers Let's Encrypt renewals and redirects to HTTPS
   for_each = {
     https = { port = "443", priority = 100 } # DNS over HTTPS
     http  = { port = "80", priority = 110 }  # Let's Encrypt renewal and the redirect to HTTPS
+    dot   = { port = "853", priority = 120 } # DNS over TLS, for Android's Private DNS
   }
 
   name                        = "public-${each.key}"
@@ -100,9 +101,9 @@ resource "azurerm_public_ip" "adblocker" {
   }
 }
 
-#trivy:ignore:AZU-0076 reason: dns. has to be reachable from the internet; the security group opens only 80 and 443
+#trivy:ignore:AZU-0076 reason: dns. has to be reachable from the internet; the security group opens only 80, 443 and 853
 resource "azurerm_network_interface" "adblocker" {
-  #checkov:skip=CKV_AZURE_119:dns. has to be reachable from the internet; the security group opens only 80 and 443
+  #checkov:skip=CKV_AZURE_119:dns. has to be reachable from the internet; the security group opens only 80, 443 and 853
   name                = "nic-${local.name}"
   resource_group_name = azurerm_resource_group.adblocker.name
   location            = azurerm_resource_group.adblocker.location
