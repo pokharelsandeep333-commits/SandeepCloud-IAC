@@ -1,9 +1,9 @@
 # server/
 
-What runs **inside** the two servers. Terraform builds the instances; these files tell a fresh instance what to run on them. Copied read-only from the live servers on 2026-10-25.
+What runs **inside** the two servers. Terraform or a Hyper-V script builds the machine; these files tell a fresh one what to run. They began as read-only copies of the live servers on 2026-10-25, and the servers are now kept matching this folder.
 
 > [!NOTE]
-> **Moved 2026-10-28:** SandeepCloud now runs on a Hyper-V VM on the homelab laptop, behind a Cloudflare Tunnel ([`server/homelab/hyperv`](homelab/hyperv/), `sandeepcloud_origin = "tunnel"`). It's temporary, until the next cloud provider. The AWS SandeepCloud instance is stopped and kept as the way back; the Ad-Blocker is still on AWS. AWS details here describe the stack before the move.
+> **Where they run:** SandeepCloud on a Hyper-V VM on the homelab laptop, behind a Cloudflare Tunnel ([`homelab/hyperv`](homelab/hyperv/)), since 2026-10-28. The Ad-Blocker on Azure ([`envs/azure-adblocker`](../envs/azure-adblocker/README.md)), since 2026-12-23. The AWS servers they came from were torn down on 2026-10-29.
 
 **No secrets live here.** Anything with a password, key, token or personal IP stays on the server and goes in the encrypted backup (list below).
 
@@ -12,7 +12,7 @@ What runs **inside** the two servers. Terraform builds the instances; these file
 | File | On the server at | How it got here |
 |---|---|---|
 | `sandeepcloud/docker-compose.yml` | `/home/ubuntu/sandeepcloud/` | Copied as-is |
-| `sandeepcloud/nginx.conf` | `/home/ubuntu/sandeepcloud/` (mounted into the nginx container) | Copied as-is, plus the Cloudflare Tunnel's trusted proxy range (Docker's address pool `10.204.0.0/16` from `host/etc/docker/daemon.json`; added 2026-10-27 as `172.16.0.0/12`, moved 2026-11-10; not on AWS). `provision/restore.sh` installs this copy over the one in the backup |
+| `sandeepcloud/nginx.conf` | `/home/ubuntu/sandeepcloud/` (mounted into the nginx container) | Copied as-is, plus the Cloudflare Tunnel's trusted proxy range (Docker's address pool `10.204.0.0/16` from `host/etc/docker/daemon.json`; added 2026-10-27 as `172.16.0.0/12`, moved 2026-11-10). `provision/restore.sh` installs this copy over the one in the backup |
 | `sandeepcloud/uptime-kuma/docker-compose.yml` | `/home/ubuntu/uptime-kuma/` | Copied as-is |
 | `sandeepcloud/logrotate-sandeepcloud-nginx` | `/etc/logrotate.d/sandeepcloud-nginx` | Copied as-is |
 | `sandeepcloud/nextcloud-db-dump.sh` | `/usr/local/sbin/` | Copied as-is: nightly MariaDB dump, 7 days kept |
@@ -21,14 +21,14 @@ What runs **inside** the two servers. Terraform builds the instances; these file
 | `sandeepcloud/sync-vault.sh` | `/home/ubuntu/Molecular-Zettelkasten/ec2-deployment/` | Rewritten 2026-11-27: pulls the wiki clone `arc-vault` serves (fast-forward only, one run at a time, timestamped errors) and pushes to an Uptime Kuma push monitor. `provision/restore.sh` installs this copy over the one in the backup. GitHub access is a read-only LLM-Wiki deploy key, `~/.ssh/llm-wiki-deploy`, selected by `~/.ssh/config` |
 | `sandeepcloud/sync-vault.env.example` | `sync-vault.env` next to the script (ubuntu, 0600) | Template: `PUSH_URL`, the Kuma push monitor "Wiki sync" (`http://127.0.0.1:3001/api/push/<token>`) |
 | `backup/` | `/etc/restic`, `/usr/local/sbin`, systemd | Written new: restic backups to R2 and the homelab. See [`backup/README.md`](backup/README.md) |
-| `provision/` | first boot (cloud-init) and `restore.sh` | Written new: rebuilds either server on any cloud, then restores it. See [`provision/README.md`](provision/README.md) |
+| `provision/` | first boot (cloud-init) and `restore.sh` | Written new: sets up either server on any cloud or on Hyper-V, then restores it. See [`provision/README.md`](provision/README.md) |
 | `sandeepcloud/host/etc/...` | the same path under `/etc` | Copied as-is (2026-10-26): the CIS and audit hardening, applied by `provision/bootstrap.sh` |
 | `adblocker/host/etc/...` | the same path under `/etc` | Copied as-is (2026-10-26): sshd and journald drop-ins |
 | `homelab/rest-server/docker-compose.yml` | the homelab laptop (WSL), not either server | Written new: the append-only restic target for the weekly backups. See [`backup/README.md`](backup/README.md#-the-homelab-end-rest-server) |
-| `homelab/hyperv/` | the homelab laptop (Hyper-V), not either server | Written new: SandeepCloud's temporary VM, built from the same cloud-init file as the clouds. See [`homelab/hyperv/README.md`](homelab/hyperv/README.md) |
-| `adblocker/adguardhome/docker-compose.yml` | none (started with `docker run`) | Rebuilt from `docker inspect` |
+| `homelab/hyperv/` | the homelab laptop (Hyper-V), not either server | Written new: SandeepCloud's VM, built from the same cloud-init file as the clouds. See [`homelab/hyperv/README.md`](homelab/hyperv/README.md) |
+| `adblocker/adguardhome/docker-compose.yml` | run from the repo clone, `/home/ubuntu/SandeepCloud-IAC` | Rebuilt from `docker inspect` (the old server used `docker run`), then changed 2026-12-23: AdGuard Home v1, DNS over TLS on 853, a memory limit |
 | `adblocker/nginx/nginx.conf` | `/etc/nginx/nginx.conf` | Copied as-is (Ubuntu default + `server_tokens off`) |
-| `adblocker/nginx/conf.d/00-adguard-common.conf` | `/etc/nginx/conf.d/` | Copied as-is |
+| `adblocker/nginx/conf.d/00-adguard-common.conf` | `/etc/nginx/conf.d/` | Copied, then changed 2026-12-23: a rate limit for the setup page |
 | `adblocker/nginx/sites-available/adguard` | `/etc/nginx/sites-available/` (symlinked from `sites-enabled/`) | Copied, then changed 2026-12-23: `dns.` only answers DNS over HTTPS, and the dashboard moved to Tailscale |
 | `adblocker/site/`, `adblocker/nginx/snippets/` | `/var/www/adblocker`, `/etc/nginx/snippets/` | New 2026-12-23: the public setup page on `dns.` and its security headers. Plain files, no build step |
 | `adblocker/install-site.sh`, `adblocker/sign-profile.sh` | the second as `/usr/local/sbin/adblocker-sign-profile` | New 2026-12-23: install the page, and sign the Apple profile with the `dns.` certificate (again after each renewal) |

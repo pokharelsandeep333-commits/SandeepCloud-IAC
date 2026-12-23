@@ -1,6 +1,6 @@
-# AdGuard Home. On the live server this container was started with `docker run`,
-# not compose. This file is rebuilt from `docker inspect adguardhome` on
-# 2026-10-25 so a new server can start it the same way.
+# AdGuard Home. The old AWS server started this container with `docker run`; this file
+# was rebuilt from its `docker inspect` on 2026-10-25. The Azure server runs it with
+# compose, straight from the repo clone (restore.sh).
 # The web/DoH port is published on localhost only; host nginx terminates TLS
 # and proxies /dns-query to it (see ../nginx/).
 # 853 is DNS over TLS for Android's Private DNS (2026-12-23). AdGuard terminates that

@@ -6,7 +6,7 @@ Creates a server VM on the homelab laptop (Hyper-V), from the same cloud-init fi
 clouds get.
 
 .DESCRIPTION
-The homelab is SandeepCloud's temporary home between AWS and the next cloud provider.
+The homelab is SandeepCloud's home (since 2026-10-28).
 This does what Terraform and the cloud would do there:
 
   1. downloads the Ubuntu 24.04 cloud image (pinned, hash-checked);
@@ -176,7 +176,7 @@ for ($i = 0; $i -lt 40 -and -not $ip; $i++) {
 }
 
 if ($ip) {
-    $reach = "ssh -J homelab ubuntu@$ip   (from the home PC; or ssh ubuntu@$ip on the laptop)"
+    $reach = "ssh -J homelab ubuntu@$ip   (from your own PC; or ssh ubuntu@$ip on the laptop)"
 }
 else {
     $reach = "address not seen yet: open the console (vmconnect localhost $Server); cloud-init prints it there"

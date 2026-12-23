@@ -26,18 +26,18 @@ Files live in `C:\homelab\vms\` (outside OneDrive): the cached image in `images\
 
 ## Build and restore
 
-1. **On the laptop, in an admin PowerShell** (`-SshPublicKey` is the public key you SSH with from the home PC):
+1. **On the laptop, in an admin PowerShell** (`-SshPublicKey` is the public key you SSH with from your own PC):
    ```powershell
    cd C:\path\to\SandeepCloud-IAC\server\homelab\hyperv
    .\New-SandeepCloudVM.ps1 -RepoRef <full commit SHA from main> -SshPublicKey "<contents of your .pub file>"
    ```
    It prints the VM's address at the end, for example `172.27.48.5`.
-2. **From the home PC**, jump through the laptop and wait for cloud-init (5-10 minutes). The home PC has no default key, so name the one that matches `-SshPublicKey`:
+2. **From your own PC**, jump through the laptop and wait for cloud-init (5-10 minutes). It has no default key, so name the one that matches `-SshPublicKey`:
    ```powershell
    ssh -J homelab -i ~/.ssh/homelab_ed25519 ubuntu@<VM address>
    cloud-init status --wait --long        # ends with: bootstrap: sandeepcloud ready
    ```
-3. **Restore**, as in [`server/provision/README.md`](../../provision/README.md) steps 3-5. While AWS still serves the sites, use `--drill` (no Wazuh agent, no backup timers, so nothing clashes with the live server). From then on, SSH goes over Tailscale.
+3. **Restore**, as in [`server/provision/README.md`](../../provision/README.md) steps 3-5. While another server still serves the sites, use `--drill` (no Wazuh agent, no backup timers, so nothing clashes with the live server). From then on, SSH goes over Tailscale.
 
 ## Switch the sites to the tunnel
 
@@ -55,9 +55,11 @@ The tunnel has to exist before its token does, and the DNS should only move once
    It stores the token root-only, starts `cloudflared-tunnel.service`, and waits for `Registered tunnel connection`. The dashboard should show the tunnel as **Healthy**.
 3. Full plan: expect `-/+` on exactly the apex, `drive`, `wiki` and `sentry` records (A → CNAME). Read them out loud, then apply. Check each site in a browser.
 
-For the real move (not a drill), follow [`docs/RUNBOOK-migrate.md`](../../../docs/RUNBOOK-migrate.md): freeze, final backup on AWS, restore without `--drill`, then the switch above.
+For the real move (not a drill), follow [`docs/RUNBOOK-migrate.md`](../../../docs/RUNBOOK-migrate.md): freeze, final backup on the old server, restore without `--drill`, then the switch above.
 
 ## Remove the VM
+
+**This VM is the live server.** Only do this once SandeepCloud runs somewhere else and its backups there have passed.
 
 ```powershell
 Stop-VM sandeepcloud -TurnOff; Remove-VM sandeepcloud -Force
