@@ -341,18 +341,26 @@ EOF
     ;;
 
   adblocker)
-    step "nginx (config from the repo, certificate and allowlist from the backup)"
+    step "nginx (config from the repo, certificate from the backup)"
     install -m 0644 "$repo/server/adblocker/nginx/nginx.conf" /etc/nginx/nginx.conf
     install -m 0644 "$repo/server/adblocker/nginx/conf.d/00-adguard-common.conf" /etc/nginx/conf.d/
     install -m 0644 "$repo/server/adblocker/nginx/sites-available/adguard" /etc/nginx/sites-available/
     ln -sfn ../sites-available/adguard /etc/nginx/sites-enabled/adguard
     rm -f /etc/nginx/sites-enabled/default
+    # nginx only reads the certificate when it starts or reloads, so reload it after each renewal
+    install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
+    printf '#!/bin/sh\nsystemctl reload nginx\n' >/etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+    chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
     nginx -t
     systemctl reload nginx
     systemctl enable --now certbot.timer
 
     step "AdGuard Home"
     docker compose -f "$repo/server/adblocker/adguardhome/docker-compose.yml" up -d
+    if [ "$drill" = no ]; then
+      # The dashboard, for the tailnet only. nginx has 443 on every address, so Serve uses 8443
+      tailscale serve --bg --https=8443 http://localhost:8080
+    fi
     ;;
 esac
 
@@ -361,8 +369,12 @@ step "Wazuh agent"
 if [ "$drill" = yes ]; then
   echo "drill: left off (the live server's agent uses the same identity)"
 elif [ -s /var/ossec/etc/client.keys ]; then
-  systemctl enable --now wazuh-agent
-  echo "started with the restored identity"
+  # An agent that won't start must not stop the backups below from being turned on
+  if systemctl enable --now wazuh-agent; then
+    echo "started with the restored identity"
+  else
+    echo "the agent didn't start: journalctl -u wazuh-agent" >&2
+  fi
 else
   echo "no client.keys in the backup: register this agent on the manager by hand"
 fi
@@ -451,4 +463,7 @@ EOF
 if [ "$host" = sandeepcloud ]; then
   echo "  - Nextcloud: docker exec -u www-data sandeepcloud_nextcloud_1 php occ files:scan --all"
   echo "  - No public IP (homelab VM)? Connect the Cloudflare Tunnel: $repo/server/provision/tunnel-up.sh"
+else
+  echo "  - Certificate: once dns. points here, run: sudo certbot renew"
+  echo "  - Dashboard: https://$(tailscale status --self --peers=false --json | python3 -c 'import json, sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))'):8443 (Tailscale only)"
 fi

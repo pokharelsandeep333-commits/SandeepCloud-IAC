@@ -10,7 +10,6 @@ locals {
     portfolio           = "872f1edcdbff359ce493d1f10fbbd388"
     wiki                = "a9299b03369c6e1dc00f482435ce1a6c"
     sentry              = "3638965ffccdbf14d53b3968e3fbc595"
-    dns                 = "f2bcc562d841a398753da97aaaded392"
     mx_route1           = "537173a652de200a57da847bedddde54"
     mx_route2           = "b35970cb88a3c3d38a6b802b5f17f6b3"
     mx_route3           = "5d2451d7fda25815ee91084218d065fa"
@@ -40,8 +39,8 @@ import {
 }
 
 # The SandeepCloud IDs are the original A records. Switching to the tunnel replaces
-# those records, so their IDs only import while the switch says ip. dns. imports while
-# the Ad-Blocker is on.
+# those records, so their IDs only import while the switch says ip. dns. isn't here: its
+# record was deleted on 2026-10-29, so turning the Ad-Blocker on again creates a new one.
 import {
   for_each = {
     for k, id in local.record_ids : k => id

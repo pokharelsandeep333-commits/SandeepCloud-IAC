@@ -18,7 +18,7 @@ sandeepcloud_ip = "<SANDEEPCLOUD_IP>"
 
 # Set enable_adblocker = false before the Ad-Blocker's IP is released; that removes dns.
 enable_adblocker = true
-adblocker_ip     = "<ADBLOCKER_IP>"
+adblocker_ip     = "<ADBLOCKER_IP>" # terraform output -raw public_ip in envs/azure-adblocker
 # adblocker_ttl = 60   # only around a move; 1 (Auto) otherwise
 
 dmarc_rua = "<DMARC_REPORT_MAILBOX>"

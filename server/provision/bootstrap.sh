@@ -63,6 +63,16 @@ keyring() {
   rm -rf "$gh"
 }
 
+# 1 GB swap on both servers: SandeepCloud uses about half of it, and the Ad-Blocker has only
+# 1 GB of memory. Before the installs, which need memory too
+if [ -z "$(swapon --show --noheadings)" ]; then
+  fallocate -l 1G /swapfile
+  chmod 0600 /swapfile
+  mkswap /swapfile >/dev/null
+  swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
+fi
+
 # apt sources: Tailscale (per release codename) and Wazuh, each pinned to its key
 keyring "https://pkgs.tailscale.com/stable/ubuntu/$VERSION_CODENAME.noarmor.gpg" "$TAILSCALE_FPR" \
   /usr/share/keyrings/tailscale-archive-keyring.gpg
@@ -126,14 +136,6 @@ fi
 
 case "$host" in
   sandeepcloud)
-    # 1 GB swap, as on the live t3.small (it uses about half of it)
-    if ! swapon --show --noheadings | grep -q .; then
-      fallocate -l 1G /swapfile
-      chmod 0600 /swapfile
-      mkswap /swapfile >/dev/null
-      swapon /swapfile
-      grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
-    fi
     augenrules --load >/dev/null
     # Same ufw rules as the live server. Docker's published ports bypass ufw; the cloud
     # firewall (Cloudflare ranges only on 80/443, nothing on 22) is the real filter.

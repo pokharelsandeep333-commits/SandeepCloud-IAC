@@ -28,7 +28,8 @@ server {
     ssl_reject_handshake on;
 }
 
-# Port 443: DoH for everyone, dashboard for allowlisted IPs only
+# Port 443: DNS over HTTPS for everyone and nothing else. The dashboard is on Tailscale only
+# (restore.sh: tailscale serve --https=8443), so every other path is a 404 here
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
@@ -67,9 +68,6 @@ server {
     }
 
     location / {
-        include /etc/nginx/adguard-admin-allow.conf;
-        deny all;
-        proxy_cookie_flags ~ secure httponly samesite=strict;
-        proxy_pass http://adguard;
+        return 404;
     }
 }
