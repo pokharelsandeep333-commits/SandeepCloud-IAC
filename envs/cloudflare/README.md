@@ -1,6 +1,6 @@
 # envs/cloudflare
 
-The root module for the Cloudflare zone `sandeeppokharel.com.np`: all 14 DNS records and the Email Routing rules, through [`modules/cloudflare-zone`](../../modules/cloudflare-zone). It was kept separate from the AWS root module (now archived in `archive/aws/envs/prod`) because the zone outlives any one host: the servers move, the zone stays.
+The root module for the Cloudflare zone `sandeeppokharel.com.np`: all its DNS records and the Email Routing rules, through [`modules/cloudflare-zone`](../../modules/cloudflare-zone). It was kept separate from the AWS root module (now archived in `archive/aws/envs/prod`) because the zone outlives any one host: the servers move, the zone stays.
 
 **State lives in Cloudflare R2**, not in the AWS state bucket, so it survives the AWS teardown.
 
@@ -11,11 +11,12 @@ The root module for the Cloudflare zone `sandeeppokharel.com.np`: all 14 DNS rec
 | apex, `drive`, `wiki`, `sentry`, `www` (CNAME to the apex) | `sandeepcloud_ip` (A records), or SandeepCloud's tunnel (CNAMEs) when `sandeepcloud_origin = "tunnel"` | yes |
 | `dns` (A), only while `enable_adblocker = true` | `adblocker_ip` | no: DoH clients reach nginx and its Let's Encrypt certificate directly |
 | 3 MX, SPF, DKIM (`cf2024-1`), a null-DKIM wildcard, DMARC | Cloudflare Email Routing | no |
+| Resend: DKIM, bounce and Forge records on the apex and on `support.` (7) | Resend, for outgoing mail | no |
 | Google site verification (TXT) | | no |
 
 Plus the 2 Email Routing forward rules and the catch-all (off, drop), and, in tunnel mode, the tunnel and its routes ([`tunnel.tf`](tunnel.tf)).
 
-Plus the **WAF custom rules** ([`waf.tf`](waf.tf), added 2026-11-08): the zone's existing custom-rules entry point is adopted with an import block, then updated with one rule blocking hidden files (`/.env`, `/.git/…`, any path segment starting with a dot). Exceptions: the root `/.well-known` path and its descendants on every host, plus `/remote.php/` and `/public.php/` on the Nextcloud hosts (apex and `www`) only. nginx enforces the equivalent policy with 404 responses; Cloudflare's Block action returns 403. This resource owns the whole ruleset, so add custom rules here, not in the dashboard (Free: 5 rules, no regex). Token permission: Zone WAF Edit, already on the token as checked on 2026-11-08.
+Plus the **WAF custom rules** ([`waf.tf`](waf.tf), added 2026-11-08): the zone's existing custom-rules entry point is adopted with an import block, then updated with one rule blocking hidden files (`/.env`, `/.git/…`, any path segment starting with a dot). Exceptions: the root `/.well-known` path and its descendants on every host, plus `/remote.php/` and `/public.php/` on the Nextcloud host (`drive.`) only. nginx enforces the equivalent policy with 404 responses; Cloudflare's Block action returns 403. This resource owns the whole ruleset, so add custom rules here, not in the dashboard (Free: 5 rules, no regex). Token permission: Zone WAF Edit, already on the token as checked on 2026-11-08.
 
 Plus three more account alerts in the same file (Security Insights findings, Universal SSL certificate events, HTTP DDoS attacks mitigated; all free, no filters), and **Cloudflare Access on `wiki.`** ([`access.tf`](access.tf)): only the emails in `wiki_access_emails` get past Cloudflare's login, before anything reaches the tunnel. The login uses the Zero Trust organization's identity providers (Cloudflare or a one-time PIN). Token permission: **`Account` · `Access: Apps and Policies` · `Edit`**. Uptime Kuma's wiki check now sees Cloudflare's login page (it follows the redirect), so it shows Cloudflare is up, not that the wiki app is.
 
@@ -34,7 +35,7 @@ Leaving these out keeps the token limited to this one zone. The personal values 
 
 ## SandeepCloud through a Cloudflare Tunnel (`sandeepcloud_origin`)
 
-For a host with no public IP, like the homelab VM: `cloudflared` on the host connects out to Cloudflare, and visitors come back in through that connection, so the host needs no open ports. `"ip"` is the default. **SandeepCloud has run on `"tunnel"` since 2026-10-28** (the homelab VM). The Ad-Blocker doesn't use the tunnel: its `dns.` is an A record to its own public IP, and there is none while `enable_adblocker = false`.
+For a host with no public IP, like the homelab VM: `cloudflared` on the host connects out to Cloudflare, and visitors come back in through that connection, so the host needs no open ports. `"ip"` is the default. **SandeepCloud has run on `"tunnel"` since 2026-10-28** (the homelab VM). The Ad-Blocker doesn't use the tunnel: its `dns.` is an A record to its own public IP on Azure (since 2026-12-23), and there is none while `enable_adblocker = false`.
 
 **What switching to `"tunnel"` does:**
 - creates the tunnel `sandeepcloud` (remotely managed) with a route for each of the 5 hostnames to `https://localhost:443` on the host, plus a 404 for anything else. TLS verification stays on: `cloudflared` trusts the Cloudflare Origin CA, and the SNI follows the Host header, so nginx's origin certificate checks out;
@@ -83,7 +84,9 @@ hidden-file probes received 403 on all five hostnames, root pages kept their exp
 responses, Nextcloud discovery redirects and DAV authentication still worked, and a
 Nextcloud `.obsidian` file-API path still reached authentication instead of the WAF.
 
-## First run: import (Sandeep)
+## First run: import (Sandeep, done 2026-10-26)
+
+The counts below are from that day. The zone has gained records since, so a rebuilt state plans more than 17.
 
 The goal is the same as Phase 1 for AWS: a plan that only imports, then `No changes.`
 
@@ -112,6 +115,7 @@ Cloudflare shows the **Access Key ID** and **Secret Access Key** once. Save them
   - `Zone` · `Email Routing Rules` · `Edit` (the API calls it Email Routing Rules Write)
   - `Zone` · `Zone WAF` · `Edit` (leaked credential detection, `security.tf`; added 2026-11-08)
   - in tunnel mode also `Account` · `Cloudflare Tunnel` · `Edit` and `Account` · `Notifications` · `Edit` (see above)
+  - for the wiki's login also `Account` · `Access: Apps and Policies` · `Edit` (`access.tf`)
 - Zone Resources: `Include` · `Specific zone` · `sandeeppokharel.com.np`.
 - Client IP filtering and TTL: optional.
 
@@ -132,7 +136,7 @@ terraform init "-backend-config=backend.hcl"
 terraform plan -out tfplan
 ```
 
-**Expected:** `Plan: 17 to import, 0 to add, 0 to change, 0 to destroy.` That's 14 records, 2 rules and the catch-all. Paste the plan for review **before** applying. Any `~`, `-/+` or `-` line means the code doesn't match the zone yet. Each one gets fixed in code, not applied.
+**Expected:** `Plan: 17 to import, 0 to add, 0 to change, 0 to destroy.` That's 14 records, 2 rules and the catch-all. Read the plan **before** applying. Any `~`, `-/+` or `-` line means the code doesn't match the zone yet. Each one gets fixed in code, not applied.
 
 ### 5. Apply and confirm
 

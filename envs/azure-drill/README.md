@@ -29,7 +29,7 @@ terraform init
 terraform plan -out tfplan
 ```
 
-**Expected:** `Plan: 10 to add, 0 to change, 0 to destroy.` Paste the plan for review, then:
+**Expected:** `Plan: 10 to add, 0 to change, 0 to destroy.` Read the plan, then:
 
 ```powershell
 terraform apply tfplan

@@ -33,7 +33,7 @@ user_data = templatefile("${path.root}/../../server/provision/cloud-init.yaml.tf
 | Oracle | `metadata.user_data`, wrapped in `base64encode()` | Oracle's Ubuntu images add their own iptables rules; check 80/443 on the first drill |
 | Homelab (Hyper-V) | A NoCloud seed disk, built by [`../homelab/hyperv/New-SandeepCloudVM.ps1`](../homelab/hyperv/) | No Terraform: the script fills in the same three variables. No public IP, so the sites go through a Cloudflare Tunnel (`tunnel-up.sh`) |
 
-Every one of them needs the same `ignore_changes = [user_data]` (or its equivalent) as the AWS module, because cloud-init only reads the file on first boot.
+Every one of them needs the same `ignore_changes = [user_data]` (or its equivalent), because cloud-init only reads the file on first boot.
 
 ## 🚀 Rebuilding a server
 
@@ -82,11 +82,11 @@ A drill restores onto a **fresh VM while the live server keeps running**, so the
 
 After the restore: **reboot once** and run `sudo sandeepcloud-drill-egress status` (it must print `OK`), test the sites over the tailnet with `curl --resolve`, then **delete the VM and its Tailscale node**. Mail can't be tested with egress blocked; a local mail sink is a later addition.
 
-Needed first: `tag:drill` in the Tailscale policy and a read-only R2 token ([runbook, step 0](../../docs/RUNBOOK-migrate.md#0-before-the-day)). The Ad-Blocker drill gets the Tailscale name, `--no-lock` and the marker, not the egress block (it's dark, and AdGuard needs upstream DNS).
+Needed first: `tag:drill` in the Tailscale policy and a read-only R2 token ([runbook, step 0](../../docs/RUNBOOK-migrate.md#0-before-the-day)). The Ad-Blocker drill gets the Tailscale name, `--no-lock` and the marker, not the egress block (AdGuard needs upstream DNS).
 
 ## 🧭 Choices and limits
 
-- **`restore.sh` has run for real twice**: on the homelab VM on 2026-10-28, and with `--drill` on Azure on 2026-12-21. The Azure run found one bug, masking the tunnel, now fixed. The 2026-12-21 changes (pinned snapshot, `--from`, optional wiki, `tag:drill`) were tested in a throwaway Linux sandbox with real restic repositories and stand-ins for Docker and Tailscale. Leaving out an app with no image came after that drill: tested with a stand-in for Docker and a `docker compose --dry-run` on the VM's Compose 2.40.3, not in a full restore yet. The Ad-Blocker's path has only run with stand-ins (2026-12-23), and its nginx config on a real Ubuntu 26.04 nginx. The drill's egress block (2026-12-20) was tested on the live VM's Docker 29 with a copy scoped to one throwaway bridge: container egress dropped (`1.1.1.1`, `smtp.resend.com`), container-to-container and an inbound request over the tailnet still worked, `apply` is idempotent, and the live containers were unaffected.
+- **`restore.sh` has run for real three times**: SandeepCloud on the homelab VM on 2026-10-28 and with `--drill` on Azure on 2026-12-21, and the Ad-Blocker on Azure on 2026-12-23. The drill found one bug, masking the tunnel, now fixed. The 2026-12-21 changes (pinned snapshot, `--from`, optional wiki, `tag:drill`) were tested in a throwaway Linux sandbox with real restic repositories and stand-ins for Docker and Tailscale. Leaving out an app with no image came after that drill: tested with a stand-in for Docker and a `docker compose --dry-run` on the VM's Compose 2.40.3, not in a full restore yet. The drill's egress block (2026-12-20) was tested on the live VM's Docker 29 with a copy scoped to one throwaway bridge: container egress dropped (`1.1.1.1`, `smtp.resend.com`), container-to-container and an inbound request over the tailnet still worked, `apply` is idempotent, and the live containers were unaffected.
 - **The repo is cloned at `repo_ref`.** Pin a commit SHA in Terraform, so a rebuild next month runs the same scripts as the drill did.
 - **Package versions float** (Docker, Tailscale, nginx, cloudflared come from the Ubuntu and vendor repos). Only the Wazuh agent is pinned, because it must match the manager. The apt signing keys are pinned by fingerprint.
 - **`cloudflared` is installed on every SandeepCloud host but stays off** unless `tunnel-up.sh` runs. A host with a public IP never needs it. The token isn't in the backup, so a rebuild asks for it again.

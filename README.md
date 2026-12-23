@@ -2,12 +2,12 @@
 
 # 🏗️ SandeepCloud IaC
 
-**A live, self-hosted AWS stack (a Nextcloud/apps server and a public DNS-over-HTTPS ad-blocker) adopted into Terraform without a single resource being replaced, then scanned on every pull request.**
+**My self-hosted cloud as code: a Nextcloud and apps server on my own hardware behind a Cloudflare Tunnel, and a public encrypted-DNS ad-blocker on Azure. It began as a live AWS stack, adopted into Terraform without replacing a single resource. Every pull request is scanned.**
 
 [![IaC checks](https://github.com/pokharelsandeep333-commits/SandeepCloud-IAC/actions/workflows/iac.yml/badge.svg?branch=main)](https://github.com/pokharelsandeep333-commits/SandeepCloud-IAC/actions/workflows/iac.yml)
-![Terraform](https://img.shields.io/badge/Terraform-1.16-7B42BC?logo=terraform&logoColor=white)
-![AWS provider](https://img.shields.io/badge/AWS%20provider-6.x-FF9900?logo=amazonwebservices&logoColor=white)
+![Terraform](https://img.shields.io/badge/Terraform-1.17-7B42BC?logo=terraform&logoColor=white)
 ![Cloudflare provider](https://img.shields.io/badge/Cloudflare%20provider-5.x-F38020?logo=cloudflare&logoColor=white)
+![Azure provider](https://img.shields.io/badge/Azure%20provider-5.x-0078D4)
 ![Checkov](https://img.shields.io/badge/scan-Checkov-6E40C9)
 ![Trivy](https://img.shields.io/badge/scan-Trivy-1904DA?logo=aqua&logoColor=white)
 ![gitleaks](https://img.shields.io/badge/secrets-gitleaks-E05D44)
@@ -26,8 +26,8 @@
 |---|---|
 | 🎯 **Goal** | If the stack ever has to move, rebuild it from code in **about an hour**, not a weekend |
 | 📦 **Managed** | The Cloudflare zone: its DNS records, the tunnel, Access, alerts and the Email Routing rules, and the Ad-Blocker's VM on Azure. Both keep their state in R2. Before: 58 live AWS resources while both EC2 servers ran (Elastic IPs, security groups, CloudTrail and its bucket, EBS snapshot policy, budget, alarms), archived 2026-12-09 |
-| 🔁 **Adopted, not rebuilt** | Every resource was brought in with `import` blocks until `terraform plan` said **`No changes.`**, then refactored into a module with `moved` blocks, still `No changes.` |
-| 🧩 **Modular** | One `web-host` module, called once per server, each with its own on/off switch, and one `cloudflare-zone` module, where moving a server is one variable |
+| 🔁 **Adopted, not rebuilt** | The AWS stack and the Cloudflare zone were brought in with `import` blocks until `terraform plan` said **`No changes.`**, and the AWS code was then refactored into a module with `moved` blocks, still `No changes.` |
+| 🧩 **Modular** | One `cloudflare-zone` module, where moving a server is one variable. The archived AWS code has a `web-host` module, called once per server, each with its own on/off switch |
 | 🛡️ **Scanned** | `fmt` · `validate` · TFLint · Checkov · Trivy · gitleaks on every PR, with findings in GitHub code scanning. **Zero open findings**: every one was fixed or accepted in code with a reason |
 | 🔐 **No secrets in code** | No passwords, keys or tokens in `.tf`, tfvars, outputs or state. Personal values stay in a gitignored `terraform.tfvars` |
 
@@ -177,9 +177,9 @@ flowchart LR
 |---|---|---|
 | 🎨 **Format · Validate · Lint** | `terraform fmt -check` (whole repo), `init -backend=false` + `validate` for `envs/cloudflare`, `envs/azure-drill` and `envs/azure-adblocker`, TFLint | ✅ Yes |
 | 🛡️ **Security scan** | Checkov (Terraform + this workflow) and Trivy, uploaded to code scanning, then a 🚦 gate | ✅ Yes, on any finding not skipped in code with a reason |
+| 🔐 **Secret scan** | gitleaks across the **whole git history** | ✅ Yes |
 
 `archive/` is frozen: validate, TFLint, Checkov and Trivy skip it; `fmt` and gitleaks still cover it.
-| 🔐 **Secret scan** | gitleaks across the **whole git history** | ✅ Yes |
 
 **How the pipeline is locked down**
 
@@ -187,23 +187,26 @@ flowchart LR
 - 🔑 `permissions: {}` at the top. Each job gets `contents: read`, and only the scan job gets `security-events: write`.
 - 🧾 Trivy and gitleaks come from their release tarballs, **checked against SHA-256 hashes written in the workflow** rather than through third-party actions. (In March 2026 `trivy-action`'s tags were hijacked; see [GHSA-69fq-xp46-6x23](https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23).)
 - 🚫 No `pull_request_target`, no cloud credentials in CI, and **`apply` never runs in CI**.
-- 🤖 **Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) checks every Monday for newer Actions, Terraform providers and Docker images, with a 7-day cooldown, and opens PRs (minor and patch updates grouped). It never merges anything. A Terraform PR waits for a `No changes.` plan, and a Docker PR is deployed on the VM when it merges. Own images and major upgrades of Nextcloud, MariaDB and Redis are ignored.
+- 🤖 **Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) checks every Monday for newer Actions, Terraform providers and Docker images, with a 7-day cooldown, and opens PRs (minor and patch updates grouped). It never merges anything. A Terraform PR waits for a `No changes.` plan, and a Docker PR is deployed on its server when it merges. Own images and major upgrades of Nextcloud, MariaDB and Redis are ignored.
 
 Each run writes a summary table per job to the run page.
 
 ## 🛡️ Security controls in the code
 
-The AWS rows are in the archived code (`archive/aws/`).
+The rows under `archive/aws/` describe the former AWS stack.
 
 | Control | Where |
 |---|---|
+| 🧷 `prevent_destroy` on the Ad-Blocker's VM and public IP, and on every mail record | `envs/azure-adblocker`, `modules/cloudflare-zone` |
+| 🚪 No SSH from the internet: port 22 opens to one IP for the first login, then Tailscale SSH takes over | `envs/azure-adblocker`, `envs/azure-drill` |
+| 🧱 A WAF rule blocks hidden files (`/.env`, `/.git`), and the wiki sits behind Cloudflare Access | `envs/cloudflare/waf.tf`, `access.tf` |
+| 🔑 The tunnel token and the backup keys stay out of Terraform and its state | `envs/cloudflare/tunnel.tf`, `server/provision/` |
 | 🧷 `prevent_destroy` + `ignore_changes = [ami, user_data]` on both servers: a new AMI can never replace a live box | `archive/aws/modules/web-host` |
 | 🚪 No ingress on port 22; the module's input validation refuses it | `archive/aws/modules/web-host` |
 | 🔐 IMDSv2 required, encrypted gp3 root volumes, termination protection | `archive/aws/modules/web-host` |
 | 🛑 `allowed_account_ids`: Terraform refuses to run against any other AWS account | `archive/aws/*/providers.tf` |
 | 🗄️ Remote state in S3: versioned, encrypted, public access blocked, TLS-only, S3-native locking | `archive/aws/bootstrap/` |
 | 📜 Multi-region CloudTrail with log-file validation, bucket locked to the trail | `archive/aws/envs/prod/account.tf` |
-| 🤖 **AI agents are read-only in AWS.** They write code and review plans, but can't read state or apply. A human runs every `apply` | [`CLAUDE.md`](CLAUDE.md) |
 
 ## ⚠️ Accepted risks
 
@@ -230,7 +233,7 @@ Phase 3 took the first scan's **25 findings (Checkov 16, Trivy 9)** to zero: **7
 
 ```text
 .
-├── ☁️ envs/cloudflare/      Root module for the Cloudflare zone (DNS + Email Routing), state in R2
+├── ☁️ envs/cloudflare/      Root module for the Cloudflare zone (DNS, tunnel, WAF, Access, alerts, Email Routing), state in R2
 ├── 🔥 envs/azure-drill/     Root module for the fire drill: one throwaway VM on Azure for Students
 ├── 🚫 envs/azure-adblocker/ Root module for the Ad-Blocker: one small, long-lived VM on Azure for Students, state in R2
 ├── 🧩 modules/cloudflare-zone/  DNS records and Email Routing rules for one zone
@@ -267,12 +270,13 @@ In the archived AWS code, each server could be built alone with `enable_sandeepc
 | 2 | 🔄 CI: fmt, validate, TFLint, Checkov, Trivy, gitleaks → code scanning | ✅ Done |
 | 3 | 🩹 Triage findings: 25 → 0 (7 fixed, 18 accepted with reasons); the build now fails on any new one | ✅ Done |
 | 4 | 👁️ GuardDuty + AWS Config + alerts | ❌ Dropped 2026-12-09: the AWS account closes 2026-12-27 |
-| 5 | 🖥️ Server layer: compose files and host hardening, encrypted backups to R2 + homelab (restore-tested), provider-neutral cloud-init + `restore.sh`, the migration runbook, and the Cloudflare zone in Terraform (17 imported → **`No changes.`**) | ✅ Code done: the Azure drill server was the last piece |
+| 5 | 🖥️ Server layer: compose files and host hardening, encrypted backups to R2 + homelab (restore-tested), provider-neutral cloud-init + `restore.sh`, the migration runbook, and the Cloudflare zone in Terraform (17 imported → **`No changes.`**) | ✅ Done: the Azure drill server was the last piece |
 | 6 | 🔥 Fire drill: rebuild from zero on Azure for Students, restore, time it, tear it down | ✅ Passed 2026-12-21: restored in 26 minutes from an empty resource group, then tested, rebooted and torn down ([times](docs/RUNBOOK-migrate.md#-the-whole-move-at-a-glance)) |
 | 7 | 🚚 The move off AWS | ✅ Done: SandeepCloud on the homelab since 2026-10-28 and staying there (decided 2026-12-07), both AWS servers torn down 2026-10-29, AWS code archived 2026-12-09 |
+| 8 | 🚫 The Ad-Blocker back online, on Azure | ✅ Done 2026-12-23: built with Terraform, restored from its R2 backup, with DNS over TLS for Android and a [setup page](https://dns.sandeeppokharel.com.np/) |
 
 ---
 
 <div align="center">
-<sub>Built by <a href="https://github.com/pokharelsandeep333-commits">Sandeep Pokharel</a> · Terraform · AWS · Cloudflare · GitHub Actions</sub>
+<sub>Built by <a href="https://github.com/pokharelsandeep333-commits">Sandeep Pokharel</a> · Terraform · Cloudflare · Azure · GitHub Actions</sub>
 </div>

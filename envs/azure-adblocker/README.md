@@ -41,7 +41,7 @@ terraform init "-backend-config=backend.hcl"
 terraform plan -out tfplan
 ```
 
-**Expected:** `Plan: 14 to add, 0 to change, 0 to destroy.` Paste the plan for review, then:
+**Expected:** `Plan: 14 to add, 0 to change, 0 to destroy.` Read the plan, then:
 
 ```powershell
 terraform apply tfplan
@@ -65,12 +65,13 @@ Set `ssh_source_ip = null` in `terraform.tfvars`, then `terraform plan -out tfpl
 
 In `envs/cloudflare/terraform.tfvars`, set `enable_adblocker = true` and `adblocker_ip` to `terraform output -raw public_ip`, then plan there. **Expected:** `1 to add, 0 to change, 0 to destroy`, and the one is `dns`. Apply.
 
-## 5. Renew the certificate, then test
+## 5. Check the certificate, then test
 
-The certificate in the backup expires on 2026-12-26, and Let's Encrypt can only renew it once `dns.` points here. On the server:
+The certificate comes back with the backup, and `certbot.timer` renews it. If the one in the backup has expired, or is about to, renew it by hand: Let's Encrypt can only do that once `dns.` points here. Use `ssh -t adblocker`, so certbot has a terminal:
 
 ```bash
-sudo certbot renew
+sudo certbot certificates      # the expiry date
+sudo certbot renew             # only renews when it's due
 ```
 
 Then from the laptop. **Expected:** `200 application/dns-message`, `200 text/html`, then `200 application/x-apple-aspen-config`:
@@ -94,7 +95,7 @@ The setup page has the steps for Windows, iPhone, Mac, Linux and Android: <https
 
 ## 7. Afterwards
 
-- **Wazuh:** the old agent was deleted from the manager, so register this server as a new agent.
+- **Wazuh:** this server was registered as a new agent on 2026-12-23. Backups since then hold its identity, so a rebuild from one of them comes back as the same agent.
 - **Backups:** check that the first nightly run ends in `success`.
 - **AdGuard Home:** the restore starts the version pinned in `server/adblocker/adguardhome/docker-compose.yml`. v1 reads a 0.107 config and upgrades it by itself (done live 2026-12-23).
 - **Uptime Kuma** moves here later, as its own change, once memory looks fine for a few days.

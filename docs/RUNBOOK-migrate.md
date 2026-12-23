@@ -4,7 +4,7 @@ Rebuilds SandeepCloud (and the Ad-Blocker) on a new server from code and backups
 
 It covers two kinds of destination:
 
-- **☁️ Azure:** a VM on Azure for Students, built by [`envs/azure-drill/`](../envs/azure-drill/README.md). It's for the fire drill, and it's the fallback if the homelab laptop is gone.
+- **☁️ Azure:** a VM on Azure for Students. [`envs/azure-drill/`](../envs/azure-drill/README.md) builds SandeepCloud's, for the fire drill and as the fallback if the homelab laptop is gone. [`envs/azure-adblocker/`](../envs/azure-adblocker/README.md) builds the Ad-Blocker, which has run there since 2026-12-23.
 - **🏠 homelab:** the Hyper-V VM on the homelab laptop, behind the Cloudflare Tunnel ([`server/homelab/hyperv/`](../server/homelab/hyperv/README.md)). SandeepCloud has run there since 2026-10-28 and stays there.
 
 **Targets** (set 2026-12-21): lose at most **1 day** of data, be back within **1 day**. The nightly backup covers the first. The drill has to prove the second.
@@ -31,7 +31,7 @@ It covers two kinds of destination:
 - **Case B:** steps 2 to 6 for ☁️ **without `--drill`**, then `tunnel-up.sh`, then steps 8 and 9. Leave `/etc/restic/homelab.env` unfilled, so only the R2 timer starts. You need the password manager from another device, plus logins for Azure, Cloudflare and Tailscale. The 4 GiB VM costs about $36 a month, so it's a bridge until the homelab is back.
 
 > [!IMPORTANT]
-> **First real run, 2026-10-28:** SandeepCloud moved to the homelab VM (no cloud provider, so step 2 was `server/homelab/hyperv/New-SandeepCloudVM.ps1` and step 7 the tunnel switch in `envs/cloudflare`). Restore took 2 minutes; Nextcloud was down about 10. Fixes it turned up are in `restore.sh` (#19 and the Wazuh folder owners). The ☁️ Azure steps and the Ad-Blocker's move are still untested, and most times below are still estimates.
+> **First real run, 2026-10-28:** SandeepCloud moved to the homelab VM (no cloud provider, so step 2 was `server/homelab/hyperv/New-SandeepCloudVM.ps1` and step 7 the tunnel switch in `envs/cloudflare`). Restore took 2 minutes; Nextcloud was down about 10. Fixes it turned up are in `restore.sh` (#19 and the Wazuh folder owners). Since then, the ☁️ Azure drill passed on 2026-12-21, and the Ad-Blocker was restored for real on Azure on 2026-12-23. Times without a "Measured" value are still estimates.
 
 ## 🔥 The Azure fire drill, start to finish
 
@@ -58,7 +58,7 @@ Note the time at each ⏱️. Steps link to the details below.
 |---|---|---|---|---|---|
 | 0 | [Before the day](#0-before-the-day) | Sandeep | laptop | days ahead | |
 | 1 | [Freeze the old servers](#1-freeze-the-old-servers-real-move-only) (real move only) | Sandeep | old servers | 10 min | |
-| 2 | [Build the new servers](#2-build-the-new-servers) | Sandeep (Claude reviews the plan) | laptop, Terraform | 10 min | 1.5 min (☁️ 2026-12-21) |
+| 2 | [Build the new servers](#2-build-the-new-servers) | Sandeep | laptop, Terraform | 10 min | 1.5 min (☁️ 2026-12-21) |
 | 3 | [Wait for cloud-init](#3-wait-for-cloud-init) | Sandeep | new servers | 5–10 min | 2 min (☁️ 2026-12-21) |
 | 4 | [Fill in the keys](#4-fill-in-the-keys) | Sandeep | new servers | 5 min | up to 18 min, most of it finding the restic password (☁️ 2026-12-21) |
 | 5 | [Restore](#5-restore) | Sandeep | new servers | 10–20 min | 2 min (🏠 SandeepCloud, 2026-10-28); 2 min with the images already pulled (☁️ 2026-12-21) |
@@ -79,7 +79,7 @@ Each server can move alone. Run the steps once per server, or both side by side.
 | Server | Sites | Cloudflare record | Data restored (from R2) |
 |---|---|---|---|
 | **SandeepCloud** | `sandeeppokharel.com.np` + `www.` (portfolio; www redirects to the apex), `drive.` (Nextcloud), `wiki.`, `sentry.` (ShiftSentry) | 4 proxied CNAMEs to the tunnel (apex, `drive`, `wiki`, `sentry`); A records if it ever runs on a public IP. `www` is a CNAME to the apex and follows it. SSL mode is Full (strict), so nginx must serve the Cloudflare origin certificate (expires 2041) | ~1 GB: Nextcloud files, MariaDB dump, every `.env`, origin cert, Watchtower's registry login, Uptime Kuma, `~/.ssh`, cron jobs, Wazuh agent identity |
-| **Ad-Blocker** | `dns.sandeeppokharel.com.np` (public DoH) | Dark since 2026-10-29, so it has no record now. When it's back: 1 A record, **DNS-only** (grey cloud), TTL Auto (300 s), with its own Let's Encrypt certificate | ~5 MB: AdGuard config and stats, `/etc/letsencrypt`, `~/.ssh`, Wazuh agent identity |
+| **Ad-Blocker** | `dns.sandeeppokharel.com.np` (public DNS over HTTPS and TLS, and the setup page) | 1 A record, **DNS-only** (grey cloud), TTL Auto (300 s), with its own Let's Encrypt certificate | ~5 MB: AdGuard config and stats, `/etc/letsencrypt`, `~/.ssh`, Wazuh agent identity |
 
 The full lists: [`server/backup/sandeepcloud.include`](../server/backup/sandeepcloud.include), [`server/backup/adblocker.include`](../server/backup/adblocker.include).
 
@@ -95,7 +95,7 @@ The full lists: [`server/backup/sandeepcloud.include`](../server/backup/sandeepc
   | Server | Live | Minimum on a new server |
   |---|---|---|
   | SandeepCloud | Hyper-V VM: 2 vCPU, 4 GiB, 60 GB disk (14 GB used), 1 GB swap (`bootstrap.sh` makes it) | 2 vCPU, 4 GiB, 30 GB, x64 |
-  | Ad-Blocker | Dark (was 2 vCPU, 1 GiB, 25 GB on AWS) | 1 vCPU, 1 GiB, 20 GB, and a public IP with 80/443 open |
+  | Ad-Blocker | Azure `Standard_B2ats_v2`: 2 vCPU, 1 GiB, 32 GB disk (5 GB used), 1 GB swap | 1 vCPU, 1 GiB, 20 GB, and a public IP with 80, 443 and 853 open |
 
 ### The keys are at hand (password manager)
 
@@ -163,7 +163,7 @@ Skip this for the tunnel: cases A and B, and the drill, change no DNS.
 The zone is in Terraform: [`envs/cloudflare/`](../envs/cloudflare/), imported 2026-10-26, with state in R2. Every DNS step in this runbook is a value in `envs/cloudflare/terraform.tfvars`, then a plan and an apply. Run them from a **fresh PowerShell window** with the tokens loaded, as in [its README, step 4](../envs/cloudflare/README.md#4-plan-in-a-fresh-powershell-window). Use a new window, so no other `AWS_*` variables clash with the R2 keys.
 
 - [ ] **Check for drift:** `terraform plan` → `No changes.` If it isn't, someone changed the zone in the dashboard. Bring the code back in line first, so step 7's plan shows only the move.
-- [ ] **Lower `dns.`'s TTL** (Ad-Blocker only, once it has a record again), at least **5 minutes** before the move (one old TTL). In `terraform.tfvars`, set `adblocker_ttl = 60`, then plan: exactly **1 to change**, the `dns` record's `ttl` going from `1` to `60`. Apply. It's DNS-only, so resolvers cache its address for the full TTL. The 5 proxied SandeepCloud records need nothing: Cloudflare answers with its own addresses, so a new origin IP takes effect as soon as it's applied.
+- [ ] **Lower `dns.`'s TTL** (Ad-Blocker only), at least **5 minutes** before the move (one old TTL). In `terraform.tfvars`, set `adblocker_ttl = 60`, then plan: exactly **1 to change**, the `dns` record's `ttl` going from `1` to `60`. Apply. It's DNS-only, so resolvers cache its address for the full TTL. The 5 proxied SandeepCloud records need nothing: Cloudflare answers with its own addresses, so a new origin IP takes effect as soon as it's applied.
 - [ ] **The email records don't move:** 3 MX, SPF, DKIM, DMARC, the Google TXT and the routing rules. They're in the same Terraform, protected by `prevent_destroy`. A plan line that touches any of them during a move means something is wrong: stop and read it.
 
 ### Fire drill only: a scratch place
@@ -208,7 +208,7 @@ The maintenance flag lives in Nextcloud's `config.php`, so it is **in the backup
 
 ## 2. Build the new servers
 
-☁️ **Azure:** the **Ad-Blocker** has its own page, [`envs/azure-adblocker/README.md`](../envs/azure-adblocker/README.md), which says when to come back here. For SandeepCloud, [`envs/azure-drill/README.md`](../envs/azure-drill/README.md#build-sandeep-powershell) has the commands. The plan must say **10 to add** and nothing else; Claude reviews it before the apply. In case B, use the same code: only the restore command and the Tailscale tag differ.
+☁️ **Azure:** the **Ad-Blocker** has its own page, [`envs/azure-adblocker/README.md`](../envs/azure-adblocker/README.md), which says when to come back here. For SandeepCloud, [`envs/azure-drill/README.md`](../envs/azure-drill/README.md#build-sandeep-powershell) has the commands. The plan must say **10 to add** and nothing else. Read it before the apply. In case B, use the same code: only the restore command and the Tailscale tag differ.
 
 🏠 **homelab:** no Terraform for the server. On the laptop, in an admin PowerShell:
 
@@ -337,7 +337,7 @@ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' \
   'https://dns.sandeeppokharel.com.np/dns-query?dns=AAABAAABAAAAAAAAA3d3dwdleGFtcGxlA2NvbQAAAQAB'
 ```
 
-Expect `200 application/dns-message`. The Let's Encrypt certificate comes back with the backup, so the check passes without `-k` while that certificate is valid. The one in the 2026-10-29 backup expires 2026-12-26: after that, add `-k` here and renew it once DNS has moved (step 8).
+Expect `200 application/dns-message`. The Let's Encrypt certificate comes back with the backup, so the check passes without `-k` while that certificate is valid (backups since 2026-12-23 hold one that runs to 2027-03-23, and later ones the renewed one). If it has expired, add `-k` here and renew it once DNS has moved (step 8).
 
 **Nextcloud needs more than a status code.** Over the tailnet, log in and open a recent file. Your normal browser refuses the origin certificate (the site sends HSTS, so there's no "continue anyway"). Use a throwaway browser profile that sends only this name to the new server:
 
@@ -373,7 +373,7 @@ Then, from the PowerShell window in step 0:
 terraform plan -out tfplan
 ```
 
-**Read the plan before applying.** Paste it for review. It should be **in-place updates of `content` only**:
+**Read the plan before applying.** It should be **in-place updates of `content` only**:
 - SandeepCloud: exactly 4 (`apex`, `drive`, `wiki`, `sentry`). `www` is a CNAME to the apex, so it doesn't change.
 - Ad-Blocker: exactly 1 (`dns`).
 - `Plan: 0 to add, 4 (or 1, or 5) to change, 0 to destroy.` No `-/+`, no email record, no routing rule. The server records have no `prevent_destroy` (the tunnel switch has to replace them), so a stray replacement would run: stop at any `-/+`. The email records keep `prevent_destroy`.
@@ -395,14 +395,14 @@ From the laptop, with normal DNS (no `--resolve`):
 - [ ] Nextcloud's **admin overview** (Administration → Overview): no new warnings, background jobs ran in the last 10 minutes (the `cron.php` crontab is back).
 - [ ] **The apex (portfolio), `www.` (redirects to the apex) and `wiki.`** load. The wiki shows a recent change (the `sync-vault.sh` cron job pulls every minute).
 - [ ] **`sentry.`** (ShiftSentry) loads and you can sign in.
-- [ ] **DoH:** a device or browser using `https://dns.sandeeppokharel.com.np/dns-query` resolves names and blocks an ad domain. The AdGuard dashboard opens over Tailscale on port 8443 and shows new queries. `https://dns.sandeeppokharel.com.np/` itself answers 404.
+- [ ] **DoH:** a device or browser using `https://dns.sandeeppokharel.com.np/dns-query` resolves names and blocks an ad domain. The AdGuard dashboard opens over Tailscale on port 8443 and shows new queries. `https://dns.sandeeppokharel.com.np/` shows the setup page, and an Android phone with the name as its Private DNS (port 853) resolves too.
 - [ ] **Watchtower** is running: `docker logs sandeepcloud_watchtower --tail 20`, with no auth errors.
 - [ ] **Uptime Kuma** opens over the tailnet on port 3001, and its monitors go green.
 - [ ] 🏠 **The tunnel:** the dashboard shows `sandeepcloud` as **Healthy**, and nginx logs real visitor IPs (CF-Connecting-IP), not Docker's gateway.
 - [ ] **Wazuh:** both agents show **Active** in the Wazuh dashboard, under their old agent IDs. Container events arrive too: wait a minute after the agent starts, run `docker exec <any container> true`, and look for rule 87907 from that agent (health checks are silenced on the manager by tuning rules 100102–100113).
-- [ ] **Beszel** (after step 9 reinstalls it): SandeepCloud is green, and **All Containers** lists its 9 containers with live readings.
+- [ ] **Beszel** (after step 9 reinstalls it): SandeepCloud is green, and **All Containers** lists its 11 containers with live readings.
 - [ ] **Backups:** `systemctl list-timers 'restic-backup-*'` shows the R2 timer for tonight. After the first nightly run, `systemctl show restic-backup@r2 -p Result` is `success`.
-- [ ] **Ad-Blocker certificate renewal:** `sudo certbot renew --dry-run` passes. The certificate in the backup expires 2026-12-26, so after that date it has to be renewed (through port 80, once DNS points at the new server) before DoH works.
+- [ ] **Ad-Blocker certificate renewal:** `sudo certbot renew --dry-run` passes. If the certificate in the backup has expired, renew it for real first (`sudo certbot renew`, through port 80, once DNS points at the new server): DoH doesn't work until then.
 
 ## 9. Clean up
 
@@ -414,6 +414,7 @@ From the laptop, with normal DNS (no `--resolve`):
   3. In the dashboard, **edit** the SandeepCloud system's Host/IP to the new Tailscale IP, so its history stays. Don't add a second system.
 - [ ] **Homelab backups:** fill in `/etc/restic/homelab.env` on each new server, then `sudo systemctl enable --now restic-backup-homelab.timer`. The next Sunday run should end in `success`.
 - [ ] **DNS TTL:** set `dns.` back to Auto. In `terraform.tfvars`, remove `adblocker_ttl` (or set it to `1`), then plan: exactly 1 to change, the `ttl` going from `60` to `1`. Apply, then `terraform plan` → `No changes.`
+- [ ] **Ad-Blocker, if its public IP changed:** put the new address in `server/adblocker/site/index.html` and tell the people who set it up on Windows or Linux, since those use the IP.
 - [ ] **Old server:** **stop** it (don't delete it), turn off its automatic start (`Set-VM <name> -AutomaticStartAction Nothing`), and keep it for at least a week as the way back, until the new server's first nightly and weekly backups have passed. Stop means off: a running old VM would start its tunnel, bots and backups again.
 - [ ] **Record the times** in the table at the top, and append the run to the build log.
 
@@ -455,4 +456,4 @@ The drill is also where these get tried, since a mistake there can't break a liv
 | The Beszel agent in `provision/` | Step 9 reinstalls it by hand from the Homelab folder | Open |
 | A static MAC in `New-SandeepCloudVM.ps1` | Step 2 sets it by hand | Open |
 | Starting Nextcloud when another app's image can't be pulled | `restore.sh` leaves that app out and prints the command to add it later. It still stops if `nextcloud`, `db`, `redis` or `nginx` has no image: fix that, then start again on a clean VM | Changed 2026-12-21, not run in a full restore yet |
-| Parts no run has covered | The 🏠 path ran for real on 2026-10-28 and the ☁️ drill on 2026-12-21, both SandeepCloud. The Ad-Blocker's move and `--from homelab` haven't run | Open |
+| Parts no run has covered | The 🏠 path ran for real on 2026-10-28 and the ☁️ drill on 2026-12-21, both SandeepCloud. The Ad-Blocker was restored on Azure on 2026-12-23. `--from homelab` hasn't run | Open |

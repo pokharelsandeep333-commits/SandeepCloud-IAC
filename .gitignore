@@ -49,9 +49,17 @@ results.sarif
 desktop.ini
 Thumbs.db
 
-# Claude Code local-only files
-.claude/settings.local.json
-.claude/worktrees/
+# AI assistant files: local only
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+GEMINI.md
+.claude/
+.agents/
+.codex/
+.gemini/
+.cursor/
+.mcp.json
 
 # Python (Checkov venv)
 .venv/

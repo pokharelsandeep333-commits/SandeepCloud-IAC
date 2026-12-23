@@ -1,13 +1,13 @@
 # server/backup/
 
-Encrypted, off-account backups of both servers with [restic](https://restic.net). Each server backs up **nightly to Cloudflare R2** and **weekly to the homelab** over Tailscale. restic encrypts on the server, so R2 and the laptop only ever hold ciphertext.
+Encrypted, off-account backups of both servers with [restic](https://restic.net). Each server backs up **nightly to Cloudflare R2**. SandeepCloud also copies **weekly to the homelab** over Tailscale; the Ad-Blocker did too on AWS, and that copy isn't set up on its Azure server yet. restic encrypts on the server, so R2 and the laptop only ever hold ciphertext.
 
 ## 🗂️ What's backed up
 
 | Server | Included (net of excludes, measured 2026-10-25) | Left out |
 |---|---|---|
 | SandeepCloud | ~1 GB: Nextcloud (config, files, custom apps), the nightly MariaDB dumps, every `.env`, the Cloudflare origin cert, Watchtower's registry login, Uptime Kuma, `~/.ssh`, the host cron jobs | Nextcloud logs and previews, the wiki clone (re-cloned with git), Redis (cache only) |
-| Ad-Blocker | ~5 MB: AdGuard config, stats and sessions, the dashboard allowlist, `/etc/letsencrypt`, `~/.ssh` | The query log (780 MB) and filter lists (re-downloaded) |
+| Ad-Blocker | ~5 MB: AdGuard config, stats and sessions, `/etc/letsencrypt`, `~/.ssh` | The query log (780 MB) and filter lists (re-downloaded) |
 
 Both also keep the Wazuh agent's identity and config (`client.keys`, `ossec.conf`, `local_internal_options.conf`), so a rebuilt server comes back as the same agent.
 
@@ -104,7 +104,7 @@ sudo LIVE_DB= ~/SandeepCloud-IAC/server/backup/test-db-import.sh               #
 
 It exits 0 when the dump imports with no errors and every table comes back. Differences from live are listed, not failed, because live keeps changing after the 05:30 dump.
 
-For a whole new server, [`../provision/restore.sh`](../provision/README.md) does all of this in order, from R2 or, with `--from homelab`, from the weekly copy. The full rebuild order (Terraform, cloud-init, restore, DNS) goes in `docs/RUNBOOK-migrate.md`.
+For a whole new server, [`../provision/restore.sh`](../provision/README.md) does all of this in order, from R2 or, with `--from homelab`, from the weekly copy. The full rebuild order (Terraform, cloud-init, restore, DNS) is in [`docs/RUNBOOK-migrate.md`](../../docs/RUNBOOK-migrate.md).
 
 ## 🧭 Choices and limits
 
