@@ -5,10 +5,11 @@ The **Ad-Blocker**: AdGuard Home on one small, long-lived VM on Azure for Studen
 | Address | Goes through | Who can reach it |
 |---|---|---|
 | `https://dns.sandeeppokharel.com.np/dns-query` (iPhone, browsers) | Public IP, nginx on 443 | Everyone |
+| `https://dns.sandeeppokharel.com.np/`, the setup page for every kind of device | Public IP, nginx on 443 | Everyone |
 | `dns.sandeeppokharel.com.np` on 853, DNS over TLS (Android) | Public IP, AdGuard Home itself | Everyone |
 | `https://<machine>.<tailnet>.ts.net:8443`, the AdGuard dashboard | Tailscale Serve | Devices on the tailnet |
 
-Every other path on `dns.` answers 404. nginx limits each client to 30 requests a second. On 853, `dot-limit.service` allows each address 50 connections and 200 packets a second.
+Every other path on `dns.` answers 404. nginx limits each client to 30 lookups a second, and 10 requests a second for the page. On 853, `dot-limit.service` allows each address 50 connections and 200 packets a second.
 
 | What | Choice | Why |
 |---|---|---|
@@ -72,19 +73,24 @@ The certificate in the backup expires on 2026-12-26, and Let's Encrypt can only 
 sudo certbot renew
 ```
 
-Then from the laptop. **Expected:** `200 application/dns-message`, then `404`:
+Then from the laptop. **Expected:** `200 application/dns-message`, `200 text/html`, then `200 application/x-apple-aspen-config`:
 
 ```bash
 curl -s -o /dev/null -w '%{http_code} %{content_type}\n' 'https://dns.sandeeppokharel.com.np/dns-query?dns=AAABAAABAAAAAAAAA3d3dwdleGFtcGxlA2NvbQAAAQAB'
-curl -s -o /dev/null -w '%{http_code}\n' https://dns.sandeeppokharel.com.np/
+curl -s -o /dev/null -w '%{http_code} %{content_type}\n' https://dns.sandeeppokharel.com.np/
+curl -s -o /dev/null -w '%{http_code} %{content_type}\n' https://dns.sandeeppokharel.com.np/adblocker-dns.mobileconfig
 ```
 
 Open the dashboard at the address `restore.sh` printed. Move devices to `dns.` only after all of this works.
 
-## 6. Phones
+## 6. Phones and computers
+
+The setup page has the steps for Windows, iPhone, Mac, Linux and Android: <https://dns.sandeeppokharel.com.np/>. In short, for phones:
 
 - **Android 9 or newer:** Settings, Network & internet, Private DNS, "Private DNS provider hostname": `dns.sandeeppokharel.com.np`.
-- **iPhone and iPad:** install [`adblocker-dns.mobileconfig`](../../server/adblocker/ios/adblocker-dns.mobileconfig) (Settings, General, VPN & Device Management). It holds the name only, so it keeps working if the server's IP changes.
+- **iPhone and iPad:** download the profile from the page and install it (Settings, General, VPN & Device Management), then choose it under DNS on that same page. The server signs [the plain file](../../server/adblocker/ios/adblocker-dns.mobileconfig) with its own certificate, again after each renewal. It holds the name only, so it keeps working if the server's IP changes.
+
+**Windows needs the IP**, and so does Linux: if the address ever changes, change it in `server/adblocker/site/index.html` and tell the people who use it.
 
 ## 7. Afterwards
 

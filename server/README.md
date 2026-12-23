@@ -30,6 +30,8 @@ What runs **inside** the two servers. Terraform builds the instances; these file
 | `adblocker/nginx/nginx.conf` | `/etc/nginx/nginx.conf` | Copied as-is (Ubuntu default + `server_tokens off`) |
 | `adblocker/nginx/conf.d/00-adguard-common.conf` | `/etc/nginx/conf.d/` | Copied as-is |
 | `adblocker/nginx/sites-available/adguard` | `/etc/nginx/sites-available/` (symlinked from `sites-enabled/`) | Copied, then changed 2026-12-23: `dns.` only answers DNS over HTTPS, and the dashboard moved to Tailscale |
+| `adblocker/site/`, `adblocker/nginx/snippets/` | `/var/www/adblocker`, `/etc/nginx/snippets/` | New 2026-12-23: the public setup page on `dns.` and its security headers. Plain files, no build step |
+| `adblocker/install-site.sh`, `adblocker/sign-profile.sh` | the second as `/usr/local/sbin/adblocker-sign-profile` | New 2026-12-23: install the page, and sign the Apple profile with the `dns.` certificate (again after each renewal) |
 
 "Copied as-is" files were checked with `sha256sum` against the live copy. They still hold the live absolute paths (`/home/ubuntu/...`); tidying those is a later, separate change.
 

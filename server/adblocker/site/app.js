@@ -1,0 +1,234 @@
+// Setup page: the scroll scenes, the device tabs, the copy buttons and the ad test.
+// Everything here is extra: without it the page still shows every device's steps.
+"use strict";
+
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/* ---- Scroll scenes. scrollcraft.js pins the sections and publishes --sc-p ---- */
+function startScroll() {
+  const root = document.documentElement;
+  root.classList.add("js");
+  const nav = document.getElementById("nav");
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const pill = () => {
+    const was = nav.classList.contains("pill");
+    const now = scrollY > (was ? 8 : 90);
+    if (was === now) return;
+    nav.classList.toggle("pill", now);
+    const from = now && !still.matches ? { opacity: 0, transform: "translateY(-4.5rem)" } : { opacity: 0 };
+    nav.firstElementChild.animate([from, { opacity: 1, transform: "none" }], { duration: now ? 450 : 250, easing: "cubic-bezier(.23, 1, .32, 1)" });
+  };
+  addEventListener("scroll", pill, { passive: true });
+  pill();
+
+  // Cut each ad into the strips the ribs of the glass would show
+  for (const ad of document.querySelectorAll(".ad")) {
+    const card = ad.firstElementChild;
+    ad.append(...Array.from({ length: 8 }, (_, i) => {
+      const strip = document.createElement("div");
+      strip.className = "strip";
+      strip.style.setProperty("--i", i);
+      strip.append(card.cloneNode(true));
+      return strip;
+    }));
+    card.classList.add("ghost");
+  }
+
+  const hero = document.querySelector(".hero");
+  // The phone leans toward the pointer and settles, less so for visitors who asked for less motion
+  if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+    const reach = still.matches ? 0.45 : 1;
+    const goal = { x: 0, y: 0 };
+    const at = { x: 0, y: 0 };
+    let moving = false;
+    const lean = () => {
+      at.x += (goal.x - at.x) * 0.09;
+      at.y += (goal.y - at.y) * 0.09;
+      hero.style.setProperty("--mx", at.x.toFixed(4));
+      hero.style.setProperty("--my", at.y.toFixed(4));
+      moving = Math.abs(goal.x - at.x) + Math.abs(goal.y - at.y) > 0.001;
+      if (moving) requestAnimationFrame(lean);
+    };
+    const aim = (x, y) => {
+      goal.x = x * reach;
+      goal.y = y * reach;
+      if (!moving) requestAnimationFrame(lean);
+      moving = true;
+    };
+    hero.addEventListener("pointermove", (event) => aim(event.clientX / innerWidth - 0.5, event.clientY / innerHeight - 0.5));
+    hero.addEventListener("pointerleave", () => aim(0, 0));
+  }
+
+  if (!window.ScrollCraft) return;
+  root.classList.add("acts");
+  // These hide things until they are scrolled to, so they are only set when scripts run
+  for (const el of document.querySelectorAll("[data-cue]")) el.setAttribute("data-sc-cue", el.dataset.cue);
+  for (const el of document.querySelectorAll(".setup-head, .check-copy, .plate, .know h2, .know dl > div, .close-in > *")) el.setAttribute("data-sc-in", "");
+  const engine = ScrollCraft.mount(document.body);
+  // Section positions move when a device tab changes the page's height
+  let height = document.body.scrollHeight;
+  new ResizeObserver(() => {
+    if (document.body.scrollHeight === height) return;
+    height = document.body.scrollHeight;
+    engine.layout();
+  }).observe(document.body);
+}
+
+/* ---- Device tabs ---- */
+function guessDevice() {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "iphone";
+  if (/Android/.test(ua)) return "android";
+  if (/Macintosh/.test(ua)) return "mac";
+  if (/Linux/.test(ua)) return "linux";
+  return "windows";
+}
+
+function startTabs() {
+  const list = document.getElementById("devices");
+  const tabs = [...list.children];
+  const panels = tabs.map((tab) => document.querySelector(tab.getAttribute("href")));
+  list.setAttribute("role", "tablist");
+  list.setAttribute("aria-label", "Your device");
+  document.getElementById("setup").classList.add("tabbed");
+  const pick = (index, focus) => {
+    tabs.forEach((tab, i) => {
+      tab.setAttribute("aria-selected", String(i === index));
+      tab.tabIndex = i === index ? 0 : -1;
+      panels[i].hidden = i !== index;
+    });
+    if (focus) tabs[index].focus();
+  };
+  tabs.forEach((tab, i) => {
+    tab.id = `tab-${panels[i].id}`;
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", panels[i].id);
+    panels[i].setAttribute("role", "tabpanel");
+    panels[i].setAttribute("aria-labelledby", tab.id);
+    tab.addEventListener("click", (event) => {
+      event.preventDefault();
+      pick(i);
+    });
+    tab.addEventListener("keydown", (event) => {
+      const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+      const press = event.key === " ";
+      if (to === undefined && !press) return;
+      event.preventDefault();
+      pick(press ? i : (to + tabs.length) % tabs.length, true);
+    });
+  });
+  const fromHash = () => panels.findIndex((panel) => `#${panel.id}` === location.hash);
+  const mine = panels.findIndex((panel) => panel.id === guessDevice());
+  pick(fromHash() >= 0 ? fromHash() : mine);
+  addEventListener("hashchange", () => { if (fromHash() >= 0) pick(fromHash()); });
+  const label = { iphone: "iPhone or iPad", mac: "Mac", android: "Android", windows: "Windows PC", linux: "Linux computer" };
+  for (const cta of document.querySelectorAll(".cta")) {
+    cta.textContent = `Set up my ${label[panels[mine].id]}`;
+    // The button names a device, so it opens that device's steps whatever tab was open
+    cta.addEventListener("click", () => pick(mine));
+  }
+}
+
+/* ---- Copy buttons ---- */
+const SVG = "http://www.w3.org/2000/svg";
+function icon(name) {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(SVG, "use");
+  use.setAttribute("href", `/icons.svg#${name}`);
+  svg.append(use);
+  return svg;
+}
+function startCopy() {
+  if (!navigator.clipboard) return;
+  for (const box of document.querySelectorAll(".copy")) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-label", "Copy");
+    button.append(icon("copy"));
+    let reset;
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(box.querySelector("code").textContent);
+      } catch {
+        return;
+      }
+      button.replaceChildren(icon("check2"));
+      button.setAttribute("aria-label", "Copied");
+      clearTimeout(reset);
+      reset = setTimeout(() => {
+        button.replaceChildren(icon("copy"));
+        button.setAttribute("aria-label", "Copy");
+      }, 1800);
+    });
+    box.append(button);
+  }
+}
+
+/* ---- The test: can this device reach an ad server? ---- */
+const AD_FILE = "https://googleads.g.doubleclick.net/favicon.ico";
+async function reaches(url, options) {
+  try {
+    await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(6000), ...options });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// A word seen through the ribs. Bent, each rib squeezes in a wider part of it; clear, they line up
+function makePlate(plate) {
+  const RIBS = 14;
+  const words = Array.from({ length: RIBS }, (_, i) => {
+    const rib = document.createElement("i");
+    rib.style.clipPath = `inset(0 ${100 - ((i + 1) * 100) / RIBS}% 0 ${(i * 100) / RIBS}%)`;
+    const word = document.createElement("span");
+    word.style.setProperty("--i", i);
+    word.style.transformOrigin = `${((i + 0.5) * 100) / RIBS}% 50%`;
+    rib.append(word);
+    plate.append(rib);
+    return word;
+  });
+  return (text, state) => {
+    plate.className = `plate sc-in ${state}`;
+    for (const word of words) word.textContent = text;
+  };
+}
+
+function startTest() {
+  const write = makePlate(document.getElementById("verdict"));
+  write("Blocked?", "bent");
+  const button = document.getElementById("run");
+  const words = document.getElementById("verdict-text");
+  button.addEventListener("click", async () => {
+    // Not "disabled": that would drop a keyboard user's place on the page
+    if (button.getAttribute("aria-disabled") === "true") return;
+    button.setAttribute("aria-disabled", "true");
+    words.textContent = "Trying to load it\u2026";
+    write("Checking", "bent busy");
+    const [online, ad] = await Promise.all([
+      reaches("/favicon.svg"),
+      reaches(AD_FILE, { mode: "no-cors", credentials: "omit", referrerPolicy: "no-referrer" }),
+      wait(1100),
+    ]);
+    if (!online) {
+      words.textContent = "This page can\u2019t reach its own server, so the test says nothing. Check your connection and try again.";
+      write("No answer", "bent");
+    } else if (ad) {
+      words.textContent = "The ad server answered, so ads are not blocked here. If you just changed the setting, restart your browser. A VPN, or a browser with its own secure DNS setting, can also go around it.";
+      write("Ad arrived", "clear bad");
+    } else {
+      words.textContent = "The ad server couldn\u2019t be reached, so ads are blocked on this device. An ad blocker in your browser gives the same result.";
+      write("Ad blocked", "clear good");
+    }
+    button.removeAttribute("aria-disabled");
+    button.textContent = "Try again";
+  });
+}
+
+startTabs();
+startCopy();
+startTest();
+startScroll();
+startGlass(document.getElementById("glass"));
+startPane(document.getElementById("how"), document.getElementById("scene"));
