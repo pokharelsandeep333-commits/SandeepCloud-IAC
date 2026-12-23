@@ -29,8 +29,7 @@ What runs **inside** the two servers. Terraform builds the instances; these file
 | `adblocker/adguardhome/docker-compose.yml` | none (started with `docker run`) | Rebuilt from `docker inspect` |
 | `adblocker/nginx/nginx.conf` | `/etc/nginx/nginx.conf` | Copied as-is (Ubuntu default + `server_tokens off`) |
 | `adblocker/nginx/conf.d/00-adguard-common.conf` | `/etc/nginx/conf.d/` | Copied as-is |
-| `adblocker/nginx/sites-available/adguard` | `/etc/nginx/sites-available/` (symlinked from `sites-enabled/`) | Copied as-is |
-| `adblocker/nginx/adguard-admin-allow.conf.example` | `/etc/nginx/adguard-admin-allow.conf` | Template; the home IP is replaced with `<HOME_IP>` |
+| `adblocker/nginx/sites-available/adguard` | `/etc/nginx/sites-available/` (symlinked from `sites-enabled/`) | Copied, then changed 2026-12-23: `dns.` only answers DNS over HTTPS, and the dashboard moved to Tailscale |
 
 "Copied as-is" files were checked with `sha256sum` against the live copy. They still hold the live absolute paths (`/home/ubuntu/...`); tidying those is a later, separate change.
 
@@ -42,7 +41,7 @@ What runs **inside** the two servers. Terraform builds the instances; these file
 |---|---|
 | `/home/ubuntu/sandeepcloud/.env` (DB passwords) | `/opt/adguardhome/conf/AdGuardHome.yaml` (admin password hash, filters) |
 | `/home/ubuntu/portfolio/.env`, `.env.chat` (the chat API's keys) | `/opt/adguardhome/work/` (query log, stats) |
-| `/home/ubuntu/Molecular-Zettelkasten/ec2-deployment/.env` | `/etc/nginx/adguard-admin-allow.conf` (home IP) |
+| `/home/ubuntu/Molecular-Zettelkasten/ec2-deployment/.env` | |
 | `/home/ubuntu/ShiftSentry/.env.production` | `/etc/letsencrypt/` (cert for `dns.`; can be reissued) |
 | `/home/ubuntu/sandeepcloud/watchtower/config/` (registry login) | |
 | `/home/ubuntu/sandeepcloud/secrets/resend_smtp_password` (Nextcloud's sending-only Resend key; root:33, 0640) | |
@@ -60,4 +59,4 @@ Kuma status page `homepage` is stored in the backed-up Kuma data directory. It i
 - **SandeepCloud:** Tailscale, with `tailscale serve --bg --https=3443 http://localhost:3001` (HTTPS, for the browser) and `tailscale serve --bg --tcp=3001 tcp://localhost:3001` (for the homelab watcher's push), so Uptime Kuma is reachable on the tailnet only. `/var/log/sandeepcloud-nginx/` for the Wazuh agent, rotated by the logrotate file above. The DB dump cron job and `ubuntu`'s crontab above. A `git clone` of the wiki into `Molecular-Zettelkasten/ec2-deployment/LLM-Wiki`, using the deploy key from the backup.
 - **SandeepCloud, not in `provision/` (added 2026-10-29):** the [Beszel](https://beszel.dev/) resource agent v0.21.2, polled by the hub in the homelab laptop's WSL. It listens only on the VM's Tailscale IP, TCP 45876, as an unprivileged systemd service (`beszel-agent`) holding the hub's public key, no token. Container stats come through `beszel-docker-metrics`, a filtered, stats-only Docker gateway on a Unix socket, so the agent never touches the Docker socket. Nothing secret, nothing backed up: on a new server, reinstall it from the Homelab working folder's `scripts/` (runbook step 9).
 - **Both:** `server/backup/install.sh <host>`, then the restic credentials and a restore.
-- **Ad-Blocker:** Tailscale, host nginx, certbot (webroot `/var/www/certbot`, renewed by `certbot.timer`), and `/etc/nginx/sites-enabled/adguard` → `../sites-available/adguard`.
+- **Ad-Blocker:** Tailscale, with `tailscale serve --bg --https=8443 http://localhost:8080` for the AdGuard dashboard (tailnet only), host nginx, certbot (webroot `/var/www/certbot`, renewed by `certbot.timer`), and `/etc/nginx/sites-enabled/adguard` → `../sites-available/adguard`.

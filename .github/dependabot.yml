@@ -10,8 +10,9 @@
 # - archive/aws/ is frozen and not watched.
 #
 # Before merging:
-# - Terraform: Sandeep runs `terraform plan` in envs/cloudflare and it says
-#   "No changes." (the lock file and constraint change, nothing in Cloudflare).
+# - Terraform: Sandeep runs `terraform plan` in envs/cloudflare and, once the
+#   Ad-Blocker is built, envs/azure-adblocker. Both say "No changes." (only the
+#   lock file and constraint change).
 # - Docker (server/): the VM has to match main, so a merged image bump gets
 #   deployed on the VM in the same session (pull + up -d, Sandeep's go) and
 #   recorded in the vault IaC notes.
@@ -39,6 +40,7 @@ updates:
     directories:
       - "/envs/cloudflare"
       - "/envs/azure-drill"
+      - "/envs/azure-adblocker"
       - "/modules/cloudflare-zone"
     schedule:
       interval: "weekly"

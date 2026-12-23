@@ -71,6 +71,7 @@ Production changes on the VM are still Sandeep's to run or approve.
 ```
 envs/cloudflare/  root module for the Cloudflare zone (state in R2)
 envs/azure-drill/ root module for the fire drill VM on Azure for Students (local state; built and destroyed the same day)
+envs/azure-adblocker/ root module for the Ad-Blocker VM on Azure for Students (state in R2; written 2026-12-23, not built yet)
 modules/          cloudflare-zone/
 server/           cloud-init, compose files, restore scripts (no secrets)
 docs/             RUNBOOK-migrate.md

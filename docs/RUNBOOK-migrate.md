@@ -79,7 +79,7 @@ Each server can move alone. Run the steps once per server, or both side by side.
 | Server | Sites | Cloudflare record | Data restored (from R2) |
 |---|---|---|---|
 | **SandeepCloud** | `sandeeppokharel.com.np` + `www.` (portfolio; www redirects to the apex), `drive.` (Nextcloud), `wiki.`, `sentry.` (ShiftSentry) | 4 proxied CNAMEs to the tunnel (apex, `drive`, `wiki`, `sentry`); A records if it ever runs on a public IP. `www` is a CNAME to the apex and follows it. SSL mode is Full (strict), so nginx must serve the Cloudflare origin certificate (expires 2041) | ~1 GB: Nextcloud files, MariaDB dump, every `.env`, origin cert, Watchtower's registry login, Uptime Kuma, `~/.ssh`, cron jobs, Wazuh agent identity |
-| **Ad-Blocker** | `dns.sandeeppokharel.com.np` (public DoH) | Dark since 2026-10-29, so it has no record now. When it's back: 1 A record, **DNS-only** (grey cloud), TTL Auto (300 s), with its own Let's Encrypt certificate | ~5 MB: AdGuard config and stats, the dashboard allowlist, `/etc/letsencrypt`, `~/.ssh`, Wazuh agent identity |
+| **Ad-Blocker** | `dns.sandeeppokharel.com.np` (public DoH) | Dark since 2026-10-29, so it has no record now. When it's back: 1 A record, **DNS-only** (grey cloud), TTL Auto (300 s), with its own Let's Encrypt certificate | ~5 MB: AdGuard config and stats, `/etc/letsencrypt`, `~/.ssh`, Wazuh agent identity |
 
 The full lists: [`server/backup/sandeepcloud.include`](../server/backup/sandeepcloud.include), [`server/backup/adblocker.include`](../server/backup/adblocker.include).
 
@@ -208,7 +208,7 @@ The maintenance flag lives in Nextcloud's `config.php`, so it is **in the backup
 
 ## 2. Build the new servers
 
-☁️ **Azure:** [`envs/azure-drill/README.md`](../envs/azure-drill/README.md#build-sandeep-powershell) has the commands. The plan must say **10 to add** and nothing else; Claude reviews it before the apply. In case B, use the same code: only the restore command and the Tailscale tag differ.
+☁️ **Azure:** the **Ad-Blocker** has its own page, [`envs/azure-adblocker/README.md`](../envs/azure-adblocker/README.md), which says when to come back here. For SandeepCloud, [`envs/azure-drill/README.md`](../envs/azure-drill/README.md#build-sandeep-powershell) has the commands. The plan must say **10 to add** and nothing else; Claude reviews it before the apply. In case B, use the same code: only the restore command and the Tailscale tag differ.
 
 🏠 **homelab:** no Terraform for the server. On the laptop, in an admin PowerShell:
 
@@ -286,7 +286,7 @@ It asks for the Tailscale auth key, then works through it in order. [`server/pro
 2. Joins Tailscale with Tailscale SSH: as `tag:server`, probably named `<host>-1` while the old node exists, or in a drill as `<host>-drill` with `tag:drill`. It's a **new node with a new Tailscale IP**.
 3. Restores the files, then fixes the group owners that differ on a fresh install.
 4. **SandeepCloud:** clones the wiki (if that fails, it goes on without it and prints how to add it later), pulls the images (an app whose image can't be pulled is left out, and the end says how to add it), restores the Nextcloud volume, imports the newest MariaDB dump, starts everything (Kuma included) and re-adds `tailscale serve` for Kuma.
-   **Ad-Blocker:** installs the nginx config, then starts AdGuard Home.
+   **Ad-Blocker:** installs the nginx config, starts AdGuard Home, and adds `tailscale serve` for its dashboard.
 5. Starts the Wazuh agent with the restored identity (not with `--drill`).
 6. Turns on the backup timers whose keys are filled in (not with `--drill`).
 7. Writes `/var/lib/sandeepcloud-provision/restore.info`: snapshot ID, database dump, repo commit, start and end time, and the image digests. Copy it into the build log.
@@ -337,7 +337,7 @@ curl -s -o /dev/null -w '%{http_code} %{content_type}\n' \
   'https://dns.sandeeppokharel.com.np/dns-query?dns=AAABAAABAAAAAAAAA3d3dwdleGFtcGxlA2NvbQAAAQAB'
 ```
 
-Expect `200 application/dns-message`. The certificate check passes without `-k`, because the Let's Encrypt certificate came back with the backup.
+Expect `200 application/dns-message`. The Let's Encrypt certificate comes back with the backup, so the check passes without `-k` while that certificate is valid. The one in the 2026-10-29 backup expires 2026-12-26: after that, add `-k` here and renew it once DNS has moved (step 8).
 
 **Nextcloud needs more than a status code.** Over the tailnet, log in and open a recent file. Your normal browser refuses the origin certificate (the site sends HSTS, so there's no "continue anyway"). Use a throwaway browser profile that sends only this name to the new server:
 
@@ -395,7 +395,7 @@ From the laptop, with normal DNS (no `--resolve`):
 - [ ] Nextcloud's **admin overview** (Administration → Overview): no new warnings, background jobs ran in the last 10 minutes (the `cron.php` crontab is back).
 - [ ] **The apex (portfolio), `www.` (redirects to the apex) and `wiki.`** load. The wiki shows a recent change (the `sync-vault.sh` cron job pulls every minute).
 - [ ] **`sentry.`** (ShiftSentry) loads and you can sign in.
-- [ ] **DoH:** a device or browser using `https://dns.sandeeppokharel.com.np/dns-query` resolves names and blocks an ad domain. The AdGuard dashboard opens from home (the restored allowlist) and shows new queries.
+- [ ] **DoH:** a device or browser using `https://dns.sandeeppokharel.com.np/dns-query` resolves names and blocks an ad domain. The AdGuard dashboard opens over Tailscale on port 8443 and shows new queries. `https://dns.sandeeppokharel.com.np/` itself answers 404.
 - [ ] **Watchtower** is running: `docker logs sandeepcloud_watchtower --tail 20`, with no auth errors.
 - [ ] **Uptime Kuma** opens over the tailnet on port 3001, and its monitors go green.
 - [ ] 🏠 **The tunnel:** the dashboard shows `sandeepcloud` as **Healthy**, and nginx logs real visitor IPs (CF-Connecting-IP), not Docker's gateway.

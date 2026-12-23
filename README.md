@@ -18,7 +18,7 @@
 ---
 
 > [!NOTE]
-> **Moved 2026-10-28:** SandeepCloud now runs on a Hyper-V VM on the homelab laptop, behind a Cloudflare Tunnel ([`server/homelab/hyperv`](server/homelab/hyperv/), `sandeepcloud_origin = "tunnel"`), and **stays there** (decided 2026-12-07). **Both AWS servers were torn down on 2026-10-29**, and the AWS Terraform was **archived on 2026-12-09** in [`archive/aws/`](archive/aws/README.md) after its state bucket was deleted. The Ad-Blocker is dark until it's needed again, and comes back from its backups. AWS details here describe the stack before the teardown.
+> **Moved 2026-10-28:** SandeepCloud now runs on a Hyper-V VM on the homelab laptop, behind a Cloudflare Tunnel ([`server/homelab/hyperv`](server/homelab/hyperv/), `sandeepcloud_origin = "tunnel"`), and **stays there** (decided 2026-12-07). **Both AWS servers were torn down on 2026-10-29**, and the AWS Terraform was **archived on 2026-12-09** in [`archive/aws/`](archive/aws/README.md) after its state bucket was deleted. The Ad-Blocker is dark; the code to bring it back on Azure is in [`envs/azure-adblocker`](envs/azure-adblocker/README.md), not built yet. AWS details here describe the stack before the teardown.
 
 ## ✨ At a glance
 
@@ -83,7 +83,7 @@ flowchart TB
 
 - **Two doors, both opened from the inside, so the VM has no open ports.** `cloudflared` is the public door: ① it dials out to Cloudflare once and keeps the connection open, ② each visitor's request comes back down that connection to nginx on `localhost:443`. `tailscaled` is the private door: Tailscale SSH and Uptime Kuma, only for devices on the tailnet.
 - **Nothing serves from AWS anymore.** Both servers were torn down on 2026-10-29. The CloudTrail trail, both S3 buckets (trail logs and Terraform state) and the Wazuh reader were deleted on 2026-12-09; the account closes on 2026-12-27.
-- **The Ad-Blocker is dark.** `dns.` is gone from the zone. Its encrypted backups in R2 and on the homelab bring it back with `restore.sh`.
+- **The Ad-Blocker is dark.** `dns.` is gone from the zone. Its encrypted backups in R2 and on the homelab bring it back with `restore.sh`, on the VM in [`envs/azure-adblocker`](envs/azure-adblocker/README.md).
 - **Resource history in Beszel (since 2026-10-29).** The hub in WSL polls the VM's agent over the tailnet; the agent sees container stats through a filtered, stats-only Docker gateway, never the Docker socket. It isn't in `server/provision/` yet, so a move reinstalls it by hand ([runbook](docs/RUNBOOK-migrate.md#9-clean-up) step 9).
 - **Deploys didn't change:** CI pushes to Docker Hub, and Watchtower on the server pulls every 5 minutes.
 
@@ -160,7 +160,7 @@ flowchart LR
 
 | Job | What it runs | Fails the build? |
 |---|---|---|
-| 🎨 **Format · Validate · Lint** | `terraform fmt -check` (whole repo), `init -backend=false` + `validate` for `envs/cloudflare` and `envs/azure-drill`, TFLint | ✅ Yes |
+| 🎨 **Format · Validate · Lint** | `terraform fmt -check` (whole repo), `init -backend=false` + `validate` for `envs/cloudflare`, `envs/azure-drill` and `envs/azure-adblocker`, TFLint | ✅ Yes |
 | 🛡️ **Security scan** | Checkov (Terraform + this workflow) and Trivy, uploaded to code scanning, then a 🚦 gate | ✅ Yes, on any finding not skipped in code with a reason |
 
 `archive/` is frozen: validate, TFLint, Checkov and Trivy skip it; `fmt` and gitleaks still cover it.
@@ -209,6 +209,7 @@ Phase 3 took the first scan's **25 findings (Checkov 16, Trivy 9)** to zero: **7
 | `CKV_AWS_260` port 80 open to all | Ad-Blocker | The HTTP-to-HTTPS redirect and Let's Encrypt HTTP-01 renewal |
 | `AVD-AWS-0104` unrestricted egress | both servers | Updates, Docker pulls, Tailscale, Let's Encrypt and upstream DNS all need it. Port-restricted egress gets tried in the fire drill, where a wrong rule can't break a live server |
 | `CKV_AZURE_119` / `AZU-0076` public IP on the network interface | fire drill VM (`envs/azure-drill`) | The cheapest way out to the internet and the way in for the first login. Nothing is let in after that, and the VM lives for hours |
+| `AZU-0047`, `CKV_AZURE_160` ports 80 and 443 open to all; `CKV_AZURE_119` / `AZU-0076` public IP | Ad-Blocker VM (`envs/azure-adblocker`) | Public DNS over HTTPS is the product. Port 80 only answers Let's Encrypt and redirects. The dashboard is on Tailscale only |
 
 ## 📁 Repository layout
 
@@ -216,6 +217,7 @@ Phase 3 took the first scan's **25 findings (Checkov 16, Trivy 9)** to zero: **7
 .
 ├── ☁️ envs/cloudflare/      Root module for the Cloudflare zone (DNS + Email Routing), state in R2
 ├── 🔥 envs/azure-drill/     Root module for the fire drill: one throwaway VM on Azure for Students
+├── 🚫 envs/azure-adblocker/ Root module for the Ad-Blocker: one small, long-lived VM on Azure for Students, state in R2
 ├── 🧩 modules/cloudflare-zone/  DNS records and Email Routing rules for one zone
 ├── 🖥️ server/               What runs inside the servers: compose files, host hardening, backups, cloud-init + restore
 ├── 📖 docs/                 RUNBOOK-migrate.md: the move, step by step
@@ -230,6 +232,7 @@ Plans and applies run **locally from PowerShell**, never in CI. The step-by-step
 
 - ☁️ [`envs/cloudflare/README.md`](envs/cloudflare/README.md): the zone, with its R2 backend and two scoped tokens
 - 🔥 [`envs/azure-drill/README.md`](envs/azure-drill/README.md): the fire drill server, built and destroyed the same day
+- 🚫 [`envs/azure-adblocker/README.md`](envs/azure-adblocker/README.md): the Ad-Blocker, from building it to pointing `dns.` at it
 - 🗄️ Archived, for reference: [`archive/aws/bootstrap/README.md`](archive/aws/bootstrap/README.md) (state bucket) and [`archive/aws/envs/prod/README.md`](archive/aws/envs/prod/README.md) (the AWS account)
 
 ```powershell

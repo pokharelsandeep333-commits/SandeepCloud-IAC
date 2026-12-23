@@ -1,0 +1,6 @@
+# Copy to terraform.tfvars (gitignored) and fill in.
+subscription_id = "<AZURE_SUBSCRIPTION_ID>" # az account show --query id -o tsv
+repo_ref        = "<FULL_COMMIT_SHA>"       # git rev-parse origin/main
+ssh_public_key  = "ssh-ed25519 <KEY>"       # without its comment
+ssh_source_ip   = "<YOUR_PUBLIC_IPV4>"      # curl.exe -4 https://ifconfig.me ; null once Tailscale SSH works
+alert_email     = "<YOUR_MAILBOX>"          # gets the budget alert

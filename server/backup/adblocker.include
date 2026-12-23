@@ -6,9 +6,6 @@
 /opt/adguardhome/work/data/stats.db
 /opt/adguardhome/work/data/sessions.db
 
-# Dashboard allowlist (home IP)
-/etc/nginx/adguard-admin-allow.conf
-
 # Let's Encrypt account and the dns. certificate (saves a reissue on rebuild)
 /etc/letsencrypt
 
