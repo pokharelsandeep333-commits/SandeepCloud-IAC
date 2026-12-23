@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /dns-query
+
+Sitemap: https://dns.sandeeppokharel.com.np/sitemap.xml

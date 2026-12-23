@@ -1,0 +1,5 @@
+// Restart by itself when a security update needs it (a new kernel, for example).
+// 09:30 UTC is 03:30 in South Dakota (04:30 in summer), after the backup (06:15) and the
+// nightly updates (06:00 to 07:00). Devices have no DNS from here for about a minute.
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "09:30";

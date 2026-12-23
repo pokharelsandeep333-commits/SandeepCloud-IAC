@@ -28,8 +28,8 @@ server {
     ssl_reject_handshake on;
 }
 
-# Port 443: DNS over HTTPS for everyone and nothing else. The dashboard is on Tailscale only
-# (restore.sh: tailscale serve --https=8443), so every other path is a 404 here
+# Port 443: DNS over HTTPS and the setup page, for everyone. The dashboard is on Tailscale only
+# (restore.sh: tailscale serve --https=8443), so any path that isn't a file of the page is a 404
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
@@ -67,7 +67,23 @@ server {
         proxy_pass http://adguard;
     }
 
+    # The setup page: plain files from ../../site, put here by ../../install-site.sh
+    root /var/www/adblocker;
+    # One visit is about 16 requests, so this lets a room full of people behind one address in
     location / {
-        return 404;
+        limit_req zone=page burst=160 nodelay;
+        index index.html;
+        # Ask before reusing a saved copy, so nobody gets a new page with an old style file
+        expires -1;
+        gzip_types text/css application/javascript image/svg+xml;
+        include /etc/nginx/snippets/adblocker-page-headers.conf;
+    }
+    # Safari only offers to install a profile that comes with this type
+    location = /adblocker-dns.mobileconfig {
+        limit_req zone=page burst=160 nodelay;
+        types { }
+        default_type application/x-apple-aspen-config;
+        expires -1;
+        include /etc/nginx/snippets/adblocker-page-headers.conf;
     }
 }

@@ -345,12 +345,15 @@ EOF
     install -m 0644 "$repo/server/adblocker/nginx/nginx.conf" /etc/nginx/nginx.conf
     install -m 0644 "$repo/server/adblocker/nginx/conf.d/00-adguard-common.conf" /etc/nginx/conf.d/
     install -m 0644 "$repo/server/adblocker/nginx/sites-available/adguard" /etc/nginx/sites-available/
+    install -m 0644 "$repo/server/adblocker/nginx/snippets/adblocker-page-headers.conf" /etc/nginx/snippets/
+    # The setup page, with the Apple profile signed by the certificate
+    bash "$repo/server/adblocker/install-site.sh"
     ln -sfn ../sites-available/adguard /etc/nginx/sites-enabled/adguard
     rm -f /etc/nginx/sites-enabled/default
     # nginx and AdGuard (port 853) only read the certificate when they start or reload, so reload
-    # both after each renewal
+    # both after each renewal, and sign the Apple profile again
     install -d -m 0755 /etc/letsencrypt/renewal-hooks/deploy
-    printf '#!/bin/sh\nsystemctl reload nginx\ndocker kill --signal=HUP adguardhome\n' \
+    printf '#!/bin/sh\nsystemctl reload nginx\ndocker kill --signal=HUP adguardhome\n/usr/local/sbin/adblocker-sign-profile\n' \
       >/etc/letsencrypt/renewal-hooks/deploy/reload-nginx
     chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
     nginx -t

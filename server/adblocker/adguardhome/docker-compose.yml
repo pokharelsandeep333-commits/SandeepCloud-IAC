@@ -13,6 +13,9 @@ services:
     image: adguard/adguardhome:v1.0.3@sha256:3b4649c9b1488ba0f4aca57c9a054bf70af1d712d34accd061c7d6fb7e450eb5
     container_name: adguardhome
     restart: unless-stopped
+    # The server has 1 GB. Highest use seen was 171 MB (2026-12-23), so past this only AdGuard
+    # restarts and the server stays up
+    mem_limit: 384m
     command: ["--no-check-update", "-c", "/opt/adguardhome/conf/AdGuardHome.yaml", "-w", "/opt/adguardhome/work"]
     ports:
       - "127.0.0.1:8080:80"
