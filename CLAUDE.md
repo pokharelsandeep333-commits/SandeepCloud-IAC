@@ -2,7 +2,7 @@
 
 SandeepCloud as code: the server layer the VM runs (`server/`: compose files, provisioning, backups, restore), the Cloudflare zone in Terraform (`envs/cloudflare`, state in R2), and the former AWS stack in Terraform (archived 2026-12-09 in `archive/aws/`), all scanned in GitHub Actions with Checkov and Trivy. The goal: the whole stack can be rebuilt somewhere else in about an hour.
 
-**Since 2026-10-28, SandeepCloud runs on a Hyper-V VM on the homelab laptop** behind a Cloudflare Tunnel (`server/homelab/hyperv/`, Tailscale name `sandeepcloud`). **It stays there** (decided 2026-12-07): no cloud provider for SandeepCloud. Azure for Students is for the fire drill and probably Uptime Kuma and the Ad-Blocker. **Both AWS servers were torn down on 2026-10-29**, and on **2026-12-09 the CloudTrail trail, both S3 buckets (trail logs and the AWS Terraform state) and the Wazuh reader user/stack were deleted**; the account closes 2026-12-27. **The AWS Terraform (`bootstrap/`, `envs/prod`, `modules/web-host`) was archived the same day in `archive/aws/`** (Sandeep's call): frozen reference code, out of validate/TFLint/Checkov/Trivy in CI. Don't edit it or bump its pins. The Ad-Blocker is dark until it's needed again, and comes back from its restic backups.
+**Since 2026-10-28, SandeepCloud runs on a Hyper-V VM on the homelab laptop** behind a Cloudflare Tunnel (`server/homelab/hyperv/`, Tailscale name `sandeepcloud`). **It stays there** (decided 2026-12-07): no cloud provider for SandeepCloud. Azure for Students runs the Ad-Blocker, was used for the fire drill, and probably gets Uptime Kuma later. **Both AWS servers were torn down on 2026-10-29**, and on **2026-12-09 the CloudTrail trail, both S3 buckets (trail logs and the AWS Terraform state) and the Wazuh reader user/stack were deleted**; the account closes 2026-12-27. **The AWS Terraform (`bootstrap/`, `envs/prod`, `modules/web-host`) was archived the same day in `archive/aws/`** (Sandeep's call): frozen reference code, out of validate/TFLint/Checkov/Trivy in CI. Don't edit it or bump its pins. **The Ad-Blocker is live on Azure since 2026-12-23** (`envs/azure-adblocker`): public encrypted DNS and the setup page on `dns.`, dashboard on Tailscale only. Changes on it are recorded like changes on the VM (below).
 
 ## Context lives in the vault, not here
 
@@ -71,7 +71,7 @@ Production changes on the VM are still Sandeep's to run or approve.
 ```
 envs/cloudflare/  root module for the Cloudflare zone (state in R2)
 envs/azure-drill/ root module for the fire drill VM on Azure for Students (local state; built and destroyed the same day)
-envs/azure-adblocker/ root module for the Ad-Blocker VM on Azure for Students (state in R2; written 2026-12-23, not built yet)
+envs/azure-adblocker/ root module for the Ad-Blocker VM on Azure for Students (state in R2; live since 2026-12-23)
 modules/          cloudflare-zone/
 server/           cloud-init, compose files, restore scripts (no secrets)
 docs/             RUNBOOK-migrate.md
@@ -85,4 +85,4 @@ archive/aws/      former AWS stack: bootstrap/, envs/prod/, modules/web-host/ (f
 - Prefix AWS CLI calls in Git Bash with `PYTHONIOENCODING=utf-8 PYTHONUTF8=1`, or piped output crashes with a `charmap` error.
 - **`.terraform/` is huge** (the AWS provider alone is several hundred MB per root module) and this folder syncs to OneDrive. Before the first `init`, set `TF_PLUGIN_CACHE_DIR` to a folder **outside** OneDrive (for example `%LOCALAPPDATA%\terraform-plugin-cache`). Check after the first init how much OneDrive actually syncs.
 - Cost Explorer API calls cost $0.01 each. For the credit balance use `aws freetier get-account-plan-state` (free).
-- SSH to the VM is **Tailscale SSH only** (`ssh sandeepcloud`); there is no break-glass OpenSSH key. The Ad-Blocker is dark, so `ssh adblocker` reaches nothing until it comes back.
+- SSH to the VM is **Tailscale SSH only** (`ssh sandeepcloud`); there is no break-glass OpenSSH key. The Ad-Blocker works the same way (`ssh adblocker`).
