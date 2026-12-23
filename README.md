@@ -209,7 +209,7 @@ Phase 3 took the first scan's **25 findings (Checkov 16, Trivy 9)** to zero: **7
 | `CKV_AWS_260` port 80 open to all | Ad-Blocker | The HTTP-to-HTTPS redirect and Let's Encrypt HTTP-01 renewal |
 | `AVD-AWS-0104` unrestricted egress | both servers | Updates, Docker pulls, Tailscale, Let's Encrypt and upstream DNS all need it. Port-restricted egress gets tried in the fire drill, where a wrong rule can't break a live server |
 | `CKV_AZURE_119` / `AZU-0076` public IP on the network interface | fire drill VM (`envs/azure-drill`) | The cheapest way out to the internet and the way in for the first login. Nothing is let in after that, and the VM lives for hours |
-| `AZU-0047`, `CKV_AZURE_160` ports 80 and 443 open to all; `CKV_AZURE_119` / `AZU-0076` public IP | Ad-Blocker VM (`envs/azure-adblocker`) | Public DNS over HTTPS is the product. Port 80 only answers Let's Encrypt and redirects. The dashboard is on Tailscale only |
+| `AZU-0047`, `CKV_AZURE_160` ports 80, 443 and 853 open to all; `CKV_AZURE_119` / `AZU-0076` public IP | Ad-Blocker VM (`envs/azure-adblocker`) | Public encrypted DNS is the product (HTTPS, and TLS for Android). Port 80 only answers Let's Encrypt and redirects. The dashboard is on Tailscale only |
 
 ## 📁 Repository layout
 

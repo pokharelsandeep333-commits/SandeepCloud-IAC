@@ -1,0 +1,22 @@
+# Limits for DNS over TLS (port 853), per client address: 50 open connections and 200 packets a
+# second. AdGuard only rate-limits plain UDP, and all its TCP clients share 300 connections, so one
+# address could otherwise lock everyone else out. nginx does this job for DNS over HTTPS.
+# IPv4 only: the server has no public IPv6 address.
+[Unit]
+Description=Per-address limits for DNS over TLS (port 853)
+Requires=docker.service
+After=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=-/usr/sbin/iptables -w -D DOCKER-USER ! -i docker0 -p tcp --dport 853 --syn -m connlimit --connlimit-above 50 --connlimit-mask 32 -j REJECT --reject-with tcp-reset
+ExecStartPre=-/usr/sbin/iptables -w -D DOCKER-USER ! -i docker0 -p tcp --dport 853 -m hashlimit --hashlimit-name dot --hashlimit-mode srcip --hashlimit-above 200/sec --hashlimit-burst 1000 -j DROP
+ExecStart=/usr/sbin/iptables -w -A DOCKER-USER ! -i docker0 -p tcp --dport 853 --syn -m connlimit --connlimit-above 50 --connlimit-mask 32 -j REJECT --reject-with tcp-reset
+ExecStart=/usr/sbin/iptables -w -A DOCKER-USER ! -i docker0 -p tcp --dport 853 -m hashlimit --hashlimit-name dot --hashlimit-mode srcip --hashlimit-above 200/sec --hashlimit-burst 1000 -j DROP
+ExecStop=-/usr/sbin/iptables -w -D DOCKER-USER ! -i docker0 -p tcp --dport 853 --syn -m connlimit --connlimit-above 50 --connlimit-mask 32 -j REJECT --reject-with tcp-reset
+ExecStop=-/usr/sbin/iptables -w -D DOCKER-USER ! -i docker0 -p tcp --dport 853 -m hashlimit --hashlimit-name dot --hashlimit-mode srcip --hashlimit-above 200/sec --hashlimit-burst 1000 -j DROP
+
+[Install]
+WantedBy=multi-user.target

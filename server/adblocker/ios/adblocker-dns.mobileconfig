@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>DNSSettings</key>
+			<dict>
+				<key>DNSProtocol</key>
+				<string>HTTPS</string>
+				<key>ServerURL</key>
+				<string>https://dns.sandeeppokharel.com.np/dns-query</string>
+			</dict>
+			<key>PayloadDescription</key>
+			<string>Sends DNS lookups to the Ad-Blocker over HTTPS</string>
+			<key>PayloadDisplayName</key>
+			<string>Ad-Blocker DNS</string>
+			<key>PayloadIdentifier</key>
+			<string>com.apple.dnsSettings.managed.sandeep</string>
+			<key>PayloadType</key>
+			<string>com.apple.dnsSettings.managed</string>
+			<key>PayloadUUID</key>
+			<string>9311CA60-FDEE-49E2-8FD7-0F0AE12E71EF</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>Blocks ads and known bad sites on Wi-Fi and mobile data by using dns.sandeeppokharel.com.np for DNS over HTTPS. Remove this profile to go back to normal DNS.</string>
+	<key>PayloadDisplayName</key>
+	<string>Sandeep Ad-Blocker DNS</string>
+	<key>PayloadIdentifier</key>
+	<string>com.apple.dnsSettings.managed.sandeep.profile</string>
+	<key>PayloadOrganization</key>
+	<string>Sandeep Pokharel</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>4EB1515E-B7A9-4C38-96DC-EC13DDDE92B3</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>
