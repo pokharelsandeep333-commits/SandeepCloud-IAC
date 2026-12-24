@@ -78,6 +78,13 @@ html { overflow-anchor: none; }
 .acts .hero-in { min-height: 0; height: 100%; }
 .hero-copy { transform: translateY(calc(var(--sc-p, 0) * -7vh)); }
 .hero h1 { font-size: min(clamp(3rem, 1rem + 6vw, 6.4rem), 19vh); line-height: .96; }
+/* The words come up one by one, then the text and the button, like on the portfolio. The hero plays this and the phone's
+   motion on purpose even when the system asks for less motion */
+.hero h1 span { display: inline-block; }
+.hero h1 span, .hero-copy p, .hero-copy .btn { animation: rise .9s var(--sc-ease-out) var(--wait, .15s) backwards; }
+.hero h1 :nth-child(2) { --wait: .27s; } .hero h1 :nth-child(3) { --wait: .39s; } .hero h1 :nth-child(4) { --wait: .51s; }
+.hero-copy p { --wait: .66s; } .hero-copy .btn { --wait: .8s; }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
 .hero-copy p { max-width: 34rem; margin: 1.6rem 0 2.1rem; color: #3b4250; font-size: clamp(1.0625rem, .95rem + .45vw, 1.3rem); line-height: 1.5; text-wrap: pretty; }
 
 /* The demo. A solid phone turned in 3D, with the page's ads lifted off its screen in layers. Scrolling turns it to face the
@@ -148,12 +155,10 @@ html:not(.js) .ad { display: none; }
 .strip { --u: clamp(0, calc(var(--t) * 1.7 - var(--i) * .1), 1); --way: calc(1 - 2 * mod(var(--i), 2)); position: absolute; inset: 0; opacity: calc(1 - var(--u) * var(--u)); clip-path: inset(0 calc(100% - (var(--i) + 1) * 12.5%) 0 calc(var(--i) * 12.5% - .3px));
   transform: translate3d(calc((var(--i) - 3.5) * var(--u) * 4cqw), calc(var(--u) * var(--u) * var(--way) * 46cqw), 0); }
 /* Idle life: the phone breathes and the ads bob at their own pace */
-@media (prefers-reduced-motion: no-preference) {
-  .mobile, .ad { will-change: transform; }
-  .js .rig { animation: sway 11s ease-in-out infinite alternate; }
-  .js .ad { animation: lift 1.3s var(--sc-ease-out) var(--wait) backwards, bob var(--pace) ease-in-out calc(var(--wait) + 1.3s) infinite alternate; }
-  .ad-1 { --wait: .35s; --pace: 4.6s; } .ad-2 { --wait: .5s; --pace: 5.7s; } .ad-3 { --wait: .65s; --pace: 5.1s; } .ad-4 { --wait: .8s; --pace: 6.3s; }
-}
+.mobile, .ad { will-change: transform; }
+.js .rig { animation: sway 11s ease-in-out infinite alternate; }
+.js .ad { animation: lift 1.3s var(--sc-ease-out) var(--wait) backwards, bob var(--pace) ease-in-out calc(var(--wait) + 1.3s) infinite alternate; }
+.ad-1 { --wait: .35s; --pace: 4.6s; } .ad-2 { --wait: .5s; --pace: 5.7s; } .ad-3 { --wait: .65s; --pace: 5.1s; } .ad-4 { --wait: .8s; --pace: 6.3s; }
 @keyframes sway { from { translate: 0 -5px; rotate: y -2.2deg; } to { translate: 0 6px; rotate: y 2.2deg; } }
 @keyframes bob { to { translate: 0 -1.8cqw 2.5cqw; } }
 @keyframes lift { from { opacity: 0; translate: 0 0 calc(var(--z) * -1cqw); } }
@@ -347,9 +352,9 @@ footer svg { width: 1.25rem; height: 1.25rem; fill: currentColor; }
   .filter-head > * { font-size: 1.5rem; max-width: none; }
   .filter-scene { min-height: 0; }
 }
-/* What moves by itself stops. What the visitor's own scroll moves stays, but without the tilt */
+/* Below the hero, what moves by itself stops. What the visitor's own scroll moves stays, but without the tilt */
 @media (prefers-reduced-motion: reduce) {
-  .demo, .js .panel:not([hidden]) > *, .busy span { animation: none; }
+  .js .panel:not([hidden]) > *, .busy span { animation: none; }
   .hero-copy { transform: none; }
   .plate span { transition-duration: .01s; transition-delay: 0s; }
 }
