@@ -302,6 +302,24 @@ function startTest() {
 /* ---- Setup section: the glass behind it, and the picture that fills itself in once it is on screen ---- */
 function startSetup() {
   const section = document.getElementById("setup");
+  const nav = document.getElementById("nav");
+  const check = document.getElementById("check");
+  // Follow the section in either direction. A small dead band prevents flicker
+  // near the boundary. Never hide a link that has keyboard focus.
+  const updateNav = () => {
+    const line = innerHeight * 0.34;
+    const slack = nav.inert ? 22 : 0;
+    const inside = section.getBoundingClientRect().top < line + slack &&
+      check.getBoundingClientRect().top > line - slack;
+    const hide = inside && !nav.querySelector(":focus-visible");
+    if (nav.inert !== hide) nav.inert = hide;
+  };
+  addEventListener("scroll", updateNav, { passive: true });
+  addEventListener("resize", updateNav);
+  nav.addEventListener("focusout", () => requestAnimationFrame(updateNav));
+  new ResizeObserver(updateNav).observe(section);
+  updateNav();
+
   const once = (rootMargin, els, run) => {
     const eye = new IntersectionObserver((entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return;
