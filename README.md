@@ -69,7 +69,7 @@ flowchart TB
         subgraph ab["🚫 Ad-Blocker VM · Ubuntu 26.04"]
             abnginx["nginx :443<br/>DNS over HTTPS + setup page"]
             agh["AdGuard Home<br/>DNS over TLS :853"]
-            abjobs["restic timer · Wazuh agent"]
+            abjobs["restic timer · Wazuh agent · Beszel agent"]
         end
     end
 
@@ -94,12 +94,13 @@ flowchart TB
     jobs -.->|"weekly, via tailnet"| rest
     jobs -->|"alerts :1514, via tailnet"| wazuh
     beszel -.->|"polls metrics :45876, via tailnet"| jobs
+    beszel -.->|"polls metrics :45876, via tailnet"| abjobs
 ```
 
 - **Two doors, both opened from the inside, so the VM has no open ports.** `cloudflared` is the public door: ① it dials out to Cloudflare once and keeps the connection open, ② each visitor's request comes back down that connection to nginx on `localhost:443`. `tailscaled` is the private door: Tailscale SSH and Uptime Kuma, only for devices on the tailnet.
 - **Nothing serves from AWS anymore.** Both servers were torn down on 2026-10-29. The CloudTrail trail, both S3 buckets (trail logs and Terraform state) and the Wazuh reader were deleted on 2026-12-09; the account closes on 2026-12-27.
 - **The Ad-Blocker is public on purpose.** Anyone can use its encrypted DNS: over HTTPS, and over TLS on port 853 for Android. [`dns.sandeeppokharel.com.np`](https://dns.sandeeppokharel.com.np/) has the setup steps for each device. Its dashboard and SSH are on the tailnet only. It was off from 2026-10-29 to 2026-12-23, then restored from its R2 backup with `restore.sh`.
-- **Resource history in Beszel (since 2026-10-29).** The hub in WSL polls the VM's agent over the tailnet; the agent sees container stats through a filtered, stats-only Docker gateway, never the Docker socket. It isn't in `server/provision/` yet, so a move reinstalls it by hand ([runbook](docs/RUNBOOK-migrate.md#9-clean-up) step 9).
+- **Resource history in Beszel (since 2026-10-29, the Ad-Blocker since 2026-12-23).** The hub in WSL polls each server's agent over the tailnet; the agent sees container stats through a filtered, stats-only Docker gateway, never the Docker socket. One installer for both servers: [`server/beszel`](server/beszel/README.md).
 - **Deploys didn't change:** CI pushes to Docker Hub, and Watchtower on the server pulls every 5 minutes.
 
 How the path from Cloudflare to nginx changed:

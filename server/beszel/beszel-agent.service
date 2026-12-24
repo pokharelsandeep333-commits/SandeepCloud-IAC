@@ -1,0 +1,39 @@
+[Unit]
+Description=Beszel resource agent - Tailscale only
+After=network-online.target tailscaled.service beszel-docker-metrics.socket
+Wants=network-online.target tailscaled.service
+Requires=beszel-docker-metrics.socket
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/local/libexec/beszel-agent-start
+DynamicUser=yes
+# Container statistics through the filtered gateway, never Docker's own socket
+SupplementaryGroups=beszel-metrics
+Environment=DOCKER_HOST=unix:///run/beszel-docker-metrics.sock
+Environment=DOCKER_IMAGE_CHECK=false
+Environment=KEY_FILE=%d/key.pub
+Environment=DATA_DIR=/var/lib/beszel-agent
+Environment=SKIP_GPU=true
+Environment=SKIP_SYSTEMD_LOGS=true
+LoadCredential=key.pub:/etc/beszel-agent/key.pub
+Restart=always
+RestartSec=10
+StateDirectory=beszel-agent
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+MemoryMax=128M
+TasksMax=64
+# Out of memory: lose the monitoring before the app it watches
+OOMScoreAdjust=500
+
+[Install]
+WantedBy=multi-user.target

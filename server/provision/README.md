@@ -62,7 +62,8 @@ Every one of them needs the same `ignore_changes = [user_data]` (or its equivale
 5. **Ad-Blocker:** nginx config from the repo, the certificate from the backup, and a hook that reloads nginx after each renewal. `nginx -t`, then AdGuard Home, then `tailscale serve` for its dashboard on 8443 (not in a drill).
 6. **Wazuh agent:** starts with the restored `client.keys`, so it keeps its agent ID. Skipped with `--drill`.
 7. **Backups:** the nightly R2 timer and the weekly homelab timer, each once its file in `/etc/restic/` is filled in. Skipped with `--drill`.
-8. **Record:** `/var/lib/sandeepcloud-provision/restore.info` gets the snapshot ID, the database dump, the repo commit, start and end times, and the image digests.
+8. **Beszel agent:** [`../beszel/install.sh`](../beszel/README.md). If it fails, the restore carries on and says so at the end. Skipped with `--drill`.
+9. **Record:** `/var/lib/sandeepcloud-provision/restore.info` gets the snapshot ID, the database dump, the repo commit, start and end times, and the image digests.
 
 ## 🧯 Fire drill (`--drill`)
 

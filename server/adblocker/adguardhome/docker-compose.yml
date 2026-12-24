@@ -26,4 +26,13 @@ services:
       # live/ holds links into archive/, so it needs both
       - /etc/letsencrypt/live/dns.sandeeppokharel.com.np:/etc/letsencrypt/live/dns.sandeeppokharel.com.np:ro
       - /etc/letsencrypt/archive/dns.sandeeppokharel.com.np:/etc/letsencrypt/archive/dns.sandeeppokharel.com.np:ro
+    # Both halves of the service: the resolver, and the web port nginx sends DNS over HTTPS to.
+    # AdGuard answers this name itself, so it needs no upstream and stays out of the statistics.
+    # Wazuh rule 100114 matches this exact command: change both together
+    healthcheck:
+      test: ["CMD-SHELL", "nslookup -timeout=3 healthcheck.adguardhome.test. 127.0.0.1 && wget -q -T 3 -O /dev/null http://127.0.0.1/login.html"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     network_mode: bridge
