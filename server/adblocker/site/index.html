@@ -22,6 +22,7 @@
   <link rel="preload" href="/fonts/GeistMono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/scrollcraft.css">
   <link rel="stylesheet" href="/style.css">
+  <script src="/hold.js"></script>
   <script src="/scrollcraft.js" defer></script>
   <script src="/glass.js" defer></script>
   <script src="/app.js" defer></script>
@@ -149,6 +150,7 @@
   </section>
 
   <section class="setup" id="setup" tabindex="-1">
+    <div class="setup-glass" aria-hidden="true"><canvas id="setup-glass"></canvas></div>
     <div class="wrap">
       <div class="setup-head">
         <h2>Pick your device</h2>
@@ -178,18 +180,25 @@
           </ol>
         </div>
         <div class="shot" aria-hidden="true">
-          <div class="window">
-            <div class="window-bar win-bar"><span>Edit DNS settings</span><i></i></div>
-            <div class="ui win">
-              <small>IPv4</small>
-              <div class="ui-switch"><u></u>On</div>
-              <small>Preferred DNS</small>
-              <div class="ui-field">64.236.186.7</div>
-              <small>DNS over HTTPS</small>
-              <div class="ui-field">On (manual template)</div>
-              <small>DNS over HTTPS template</small>
-              <div class="ui-field clip">https://dns.sandeeppokharel.com.np/dns-query</div>
-              <div class="ui-actions"><span class="on">Save</span><span>Cancel</span></div>
+          <div class="tilt layers">
+            <div class="window back win">
+              <div class="window-bar"><span>Settings</span><em class="caption"><i></i><i></i><i></i></em></div>
+              <div class="ui">
+                <p class="crumb"><span>Network &amp; internet</span><i class="chev"></i><b>Wi-Fi</b></p>
+                <div class="ui-card"><span>DNS server assignment<small>Automatic (DHCP)</small></span><u class="key hit">Edit</u></div>
+                <div class="ui-card"><span>IP assignment<small>Automatic (DHCP)</small></span><u class="key">Edit</u></div>
+              </div>
+            </div>
+            <div class="window front win">
+              <div class="ui">
+                <p class="ui-title">Edit DNS settings</p>
+                <div class="ui-field pick">Manual<i class="chev"></i></div>
+                <div class="ui-switch"><span>IPv4</span><u class="flip"></u></div>
+                <label>Preferred DNS<span class="ui-field"><span class="type t1">64.236.186.7</span></span></label>
+                <label>DNS over HTTPS<span class="ui-field pick"><span class="type t2">On (manual template)</span><i class="chev"></i></span></label>
+                <label>DNS over HTTPS template<span class="ui-field"><span class="type t3">https://dns.sandeeppokharel.com.np/dns-query</span></span></label>
+              </div>
+              <div class="ui-actions"><span class="on tap">Save</span><span>Cancel</span></div>
             </div>
           </div>
         </div>
@@ -213,12 +222,22 @@
             <li><p>Still in <b>Settings</b>, open <b>General</b>, <b>VPN &amp; Device Management</b>, then <b>DNS</b>. Choose <b>Ad-Blocker DNS</b>, not Automatic.</p></li>
           </ol>
         </div>
-        <div class="shot" aria-hidden="true">
-          <div class="handset">
-            <div class="ui ios">
-              <p class="ui-title">DNS</p>
-              <div class="ui-card"><span>Automatic</span></div>
-              <div class="ui-card ui-hit"><span>Ad-Blocker DNS</span><s></s></div>
+        <div class="shot shot-phone" aria-hidden="true">
+          <div class="handset iphone">
+            <div class="tilt">
+              <div class="mobile">
+                <i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i>
+                <div class="mobile-screen">
+                  <div class="status"><b>9:41</b><span><svg viewBox="0 0 18 12"><path d="M1 8h2v4H1zM6 5.5h2V12H6zM11 3h2v9h-2zM16 0h2v12h-2z"/></svg><svg viewBox="0 0 27 13"><path d="M4 .5h15.5A3.5 3.5 0 0 1 23 4v5a3.5 3.5 0 0 1-3.5 3.5H4A3.5 3.5 0 0 1 .5 9V4A3.5 3.5 0 0 1 4 .5z" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="17" height="9" rx="2.2"/><path d="M24.5 4.5v4q1.5-.6 1.5-2t-1.5-2z" opacity=".5"/></svg></span></div>
+                  <div class="ios">
+                    <p class="back-to"><i class="chev"></i>Back</p>
+                    <p class="ui-title">DNS</p>
+                    <div class="group"><div><span>Automatic</span><s class="was"></s></div><div class="hit-row"><span>Ad-Blocker DNS</span><s></s></div></div>
+                  </div>
+                  <div class="glare"></div>
+                </div>
+                <div class="island"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -243,13 +262,21 @@
           </ol>
         </div>
         <div class="shot" aria-hidden="true">
-          <div class="window">
-            <div class="window-bar mac-bar"><i></i><i></i><i></i></div>
-            <div class="ui macos">
-              <p class="ui-title">Device Management</p>
-              <small>Downloaded</small>
-              <div class="ui-card ui-hit"><span><b>Sandeep Ad-Blocker DNS</b><small>1 setting</small></span></div>
-              <div class="ui-actions"><span>Ignore</span><span class="on">Install</span></div>
+          <div class="tilt layers">
+            <div class="window back mac">
+              <div class="side"><em class="lights"><i></i><i></i><i></i></em><span>Wi-Fi</span><span>Network</span><span>Battery</span><span class="on">General</span><span>Appearance</span><span>Displays</span><span>Sound</span></div>
+              <div class="ui">
+                <p class="ui-title">Device Management</p>
+                <small>Downloaded</small>
+                <div class="ui-card hit"><span><b>Sandeep Ad-Blocker DNS</b><small>1 setting</small></span></div>
+              </div>
+            </div>
+            <div class="window front mac">
+              <div class="ui">
+                <img src="/favicon.svg" alt="" width="52" height="52">
+                <b>Install &ldquo;Sandeep Ad&#8209;Blocker DNS&rdquo;?</b>
+              </div>
+              <div class="ui-actions"><span>Cancel</span><span class="on tap">Install</span></div>
             </div>
           </div>
         </div>
@@ -284,6 +311,22 @@ EOF</code></div>
             </li>
           </ol>
         </div>
+        <div class="shot" aria-hidden="true">
+          <div class="tilt layers">
+            <div class="window front term">
+              <div class="window-bar"><span>Terminal</span><em class="caption"><i></i><i></i><i></i></em></div>
+              <pre><span class="line l1"><b>~ $</b> sudo systemctl restart \
+      systemd-resolved</span>
+<span class="line l2"><b>~ $</b> resolvectl status</span>
+<span class="line l3">Global</span>
+<span class="line l3">  Protocols: +DNSOverTLS</span>
+<span class="line l4">  Current DNS Server:</span>
+<span class="line l4">    <mark>64.236.186.7</mark>#dns.sandeeppo&hellip;</span>
+<span class="line l4">  DNS Domain: ~.</span>
+<span class="line l5"><b>~ $</b> <i class="caret"></i></span></pre>
+            </div>
+          </div>
+        </div>
         <dl class="facts">
           <div><dt>Works on</dt><dd>Systems that use systemd-resolved, such as Ubuntu and Fedora</dd></div>
           <div><dt>Covers</dt><dd>Every network the computer joins</dd></div>
@@ -303,15 +346,29 @@ EOF</code></div>
             </li>
           </ol>
         </div>
-        <div class="shot" aria-hidden="true">
-          <div class="handset">
-            <div class="ui droid">
-              <p class="ui-title">Private DNS</p>
-              <div class="ui-radio"><i></i>Off</div>
-              <div class="ui-radio"><i></i>Automatic</div>
-              <div class="ui-radio on"><i></i>Private DNS provider hostname</div>
-              <div class="ui-field">dns.sandeeppokharel.com.np</div>
-              <div class="ui-actions"><span>Cancel</span><span class="on">Save</span></div>
+        <div class="shot shot-phone" aria-hidden="true">
+          <div class="handset pixel">
+            <div class="tilt">
+              <div class="mobile">
+                <i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i>
+                <div class="mobile-screen">
+                  <div class="status"><b>9:41</b><span><svg viewBox="0 0 18 12"><path d="M1 8h2v4H1zM6 5.5h2V12H6zM11 3h2v9h-2zM16 0h2v12h-2z"/></svg><svg viewBox="0 0 27 13"><path d="M4 .5h15.5A3.5 3.5 0 0 1 23 4v5a3.5 3.5 0 0 1-3.5 3.5H4A3.5 3.5 0 0 1 .5 9V4A3.5 3.5 0 0 1 4 .5z" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="17" height="9" rx="2.2"/><path d="M24.5 4.5v4q1.5-.6 1.5-2t-1.5-2z" opacity=".5"/></svg></span></div>
+                  <div class="android">
+                    <p class="ui-title">Network &amp; internet</p>
+                    <p>Internet</p><p>Calls &amp; SMS</p><p>Airplane mode</p><p>Hotspot &amp; tethering</p><p>Private DNS</p><p>VPN</p>
+                    <div class="dialog">
+                      <p class="ui-title">Private DNS</p>
+                      <div class="ui-radio"><i></i>Off</div>
+                      <div class="ui-radio"><i></i>Automatic</div>
+                      <div class="ui-radio on"><i></i>Private DNS provider hostname</div>
+                      <div class="host"><span class="type t1">dns.sandeeppokharel.com.np</span></div>
+                      <div class="ui-actions"><span>Cancel</span><span class="on tap">Save</span></div>
+                    </div>
+                  </div>
+                  <div class="glare"></div>
+                </div>
+                <div class="island"></div>
+              </div>
             </div>
           </div>
         </div>

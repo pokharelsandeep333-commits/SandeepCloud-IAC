@@ -4,18 +4,71 @@
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
+function lean(el) {
+  const goal = { x: 0, y: 0 };
+  const at = { x: 0, y: 0 };
+  let moving = false;
+  const step = () => {
+    at.x += (goal.x - at.x) * 0.09;
+    at.y += (goal.y - at.y) * 0.09;
+    el.style.setProperty("--mx", at.x.toFixed(4));
+    el.style.setProperty("--my", at.y.toFixed(4));
+    moving = Math.abs(goal.x - at.x) + Math.abs(goal.y - at.y) > 0.001;
+    if (moving) requestAnimationFrame(step);
+  };
+  const aim = (x, y) => {
+    goal.x = x;
+    goal.y = y;
+    if (!moving) requestAnimationFrame(step);
+    moving = true;
+  };
+  el.addEventListener("pointermove", (event) => aim(event.clientX / innerWidth - 0.5, event.clientY / innerHeight - 0.5));
+  el.addEventListener("pointerleave", () => aim(0, 0));
+}
+
+/* ---- Links to a section glide there. Browsers jump instead when the system's animations are off. From the keyboard they still jump ---- */
+function startLinks() {
+  let frame = 0;
+  const stop = () => cancelAnimationFrame(frame);
+  for (const type of ["wheel", "touchstart", "keydown", "pointerdown"]) addEventListener(type, stop, { passive: true });
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    const target = link && document.getElementById(link.hash.slice(1));
+    if (!target || event.defaultPrevented || !event.detail || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    stop();
+    history.pushState(null, "", link.hash);
+    target.focus({ preventScroll: true });
+    const from = scrollY;
+    const goal = () => {
+      const gap = parseFloat(getComputedStyle(target).scrollMarginTop) + (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0);
+      const top = target.getBoundingClientRect().top + scrollY - gap;
+      return Math.max(0, Math.min(top, document.documentElement.scrollHeight - innerHeight));
+    };
+    const time = Math.min(1100, 500 + Math.abs(goal() - from) / 8);
+    let start;
+    const step = (now) => {
+      start ??= now;
+      const t = Math.min(1, (now - start) / time);
+      const eased = t < 0.5 ? 8 * t ** 4 : 1 - (2 - 2 * t) ** 4 / 2;
+      scrollTo({ top: from + (goal() - from) * eased, behavior: "instant" });
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  });
+}
+
 /* ---- Scroll scenes. scrollcraft.js pins the sections and publishes --sc-p ---- */
 function startScroll() {
   const root = document.documentElement;
   root.classList.add("js");
   const nav = document.getElementById("nav");
-  const still = matchMedia("(prefers-reduced-motion: reduce)");
   const pill = () => {
     const was = nav.classList.contains("pill");
     const now = scrollY > (was ? 8 : 90);
     if (was === now) return;
     nav.classList.toggle("pill", now);
-    const from = now && !still.matches ? { opacity: 0, transform: "translateY(-4.5rem)" } : { opacity: 0 };
+    const from = now ? { opacity: 0, transform: "translateY(-4.5rem)" } : { opacity: 0 };
     nav.firstElementChild.animate([from, { opacity: 1, transform: "none" }], { duration: now ? 450 : 250, easing: "cubic-bezier(.23, 1, .32, 1)" });
   };
   addEventListener("scroll", pill, { passive: true });
@@ -34,29 +87,9 @@ function startScroll() {
     card.classList.add("ghost");
   }
 
-  const hero = document.querySelector(".hero");
-  // The phone leans toward the pointer and settles, less so for visitors who asked for less motion
+  // The hero's phone and the pictures in the setup steps lean toward the pointer
   if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
-    const reach = still.matches ? 0.45 : 1;
-    const goal = { x: 0, y: 0 };
-    const at = { x: 0, y: 0 };
-    let moving = false;
-    const lean = () => {
-      at.x += (goal.x - at.x) * 0.09;
-      at.y += (goal.y - at.y) * 0.09;
-      hero.style.setProperty("--mx", at.x.toFixed(4));
-      hero.style.setProperty("--my", at.y.toFixed(4));
-      moving = Math.abs(goal.x - at.x) + Math.abs(goal.y - at.y) > 0.001;
-      if (moving) requestAnimationFrame(lean);
-    };
-    const aim = (x, y) => {
-      goal.x = x * reach;
-      goal.y = y * reach;
-      if (!moving) requestAnimationFrame(lean);
-      moving = true;
-    };
-    hero.addEventListener("pointermove", (event) => aim(event.clientX / innerWidth - 0.5, event.clientY / innerHeight - 0.5));
-    hero.addEventListener("pointerleave", () => aim(0, 0));
+    for (const el of document.querySelectorAll(".hero, .setup")) lean(el);
   }
 
   if (!window.ScrollCraft) return;
@@ -91,12 +124,52 @@ function startTabs() {
   list.setAttribute("role", "tablist");
   list.setAttribute("aria-label", "Your device");
   document.getElementById("setup").classList.add("tabbed");
+  // The white pill behind the open tab. It slides to the next one
+  const thumb = document.createElement("i");
+  thumb.className = "thumb";
+  thumb.setAttribute("aria-hidden", "true");
+  list.prepend(thumb);
+  let open = 0;
+  const place = () => {
+    list.style.setProperty("--x", `${tabs[open].offsetLeft}px`);
+    list.style.setProperty("--w", `${tabs[open].offsetWidth}px`);
+  };
+  new ResizeObserver(place).observe(list);
+  // The old steps fade away on top while the new ones come in below, from the side the new tab is on
+  let settle = () => {};
+  const swap = (old, next, forward) => {
+    settle();
+    const { offsetTop: top, offsetLeft: left, offsetWidth: width, offsetHeight: height } = old;
+    old.hidden = false;
+    old.inert = true;
+    old.classList.remove("enter");
+    old.classList.add("leave");
+    Object.assign(old.style, { top: `${top}px`, left: `${left}px`, width: `${width}px`, height: `${height}px` });
+    next.hidden = false;
+    next.classList.add("enter");
+    for (const el of [list, old, next]) el.style.setProperty("--dir", forward ? 1 : -1);
+    const timer = setTimeout(() => settle(), 240);
+    settle = () => {
+      clearTimeout(timer);
+      old.classList.remove("leave");
+      old.removeAttribute("style");
+      old.inert = false;
+      old.hidden = old !== panels[open];
+      settle = () => {};
+    };
+  };
+  let ready = false;
   const pick = (index, focus) => {
+    const last = open;
+    open = index;
+    if (ready && index !== last) swap(panels[last], panels[index], index > last);
     tabs.forEach((tab, i) => {
       tab.setAttribute("aria-selected", String(i === index));
       tab.tabIndex = i === index ? 0 : -1;
-      panels[i].hidden = i !== index;
+      panels[i].hidden = i !== index && !panels[i].classList.contains("leave");
     });
+    place();
+    ready = true;
     if (focus) tabs[index].focus();
   };
   tabs.forEach((tab, i) => {
@@ -226,9 +299,36 @@ function startTest() {
   });
 }
 
+/* ---- Setup section: the glass behind it, and the picture that fills itself in once it is on screen ---- */
+function startSetup() {
+  const section = document.getElementById("setup");
+  const once = (rootMargin, els, run) => {
+    const eye = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      eye.disconnect();
+      run();
+    }, { rootMargin });
+    for (const el of els) eye.observe(el);
+  };
+  // Starting the glass takes a moment, so it happens in the quiet after the hero's entrance, or sooner if someone scrolls there first
+  let glass = () => {
+    glass = () => {};
+    startGlass(document.getElementById("setup-glass"));
+  };
+  once("100%", [section], () => glass());
+  setTimeout(() => (window.requestIdleCallback || setTimeout)(() => glass()), 3000);
+  once("0px 0px -45%", section.querySelectorAll(".panel"), () => section.classList.add("live"));
+  section.addEventListener("click", (event) => { if (event.target.closest(".devices")) section.classList.add("live"); });
+}
+
 startTabs();
+startLinks();
 startCopy();
 startTest();
 startScroll();
+startSetup();
 startGlass(document.getElementById("glass"));
 startPane(document.getElementById("how"), document.getElementById("scene"));
+
+// The page is ready: two frames later the hero's entrance starts (see hold.js)
+requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("hold")));
