@@ -400,6 +400,15 @@ else
   done
 fi
 
+# --- Beszel agent: resource graphs on the homelab hub. Not worth failing a restore for --------
+step "Beszel agent"
+beszel_ok=yes
+if [ "$drill" = yes ]; then
+  echo "drill: left off (the hub watches the live server)"
+else
+  bash "$repo/server/beszel/install.sh" || beszel_ok=no
+fi
+
 step "Running containers"
 docker ps --format 'table {{.Names}}\t{{.Status}}'
 
@@ -466,7 +475,11 @@ Restore of $host done. Left by hand (docs/RUNBOOK-migrate.md):
     Keeping the old server stopped as a way back? Rename its node instead: a deleted node
     can't rejoin when the server starts again.
   - Wazuh: check the agent shows Active on the manager.
+  - Beszel: edit this server's Host/IP in the dashboard to $(tailscale ip -4 | head -n 1), so its history stays.
 EOF
+if [ "$beszel_ok" = no ]; then
+  echo "  - The Beszel agent didn't install. Try again: sudo bash $repo/server/beszel/install.sh"
+fi
 if [ "$host" = sandeepcloud ]; then
   echo "  - Nextcloud: docker exec -u www-data sandeepcloud_nextcloud_1 php occ files:scan --all"
   echo "  - No public IP (homelab VM)? Connect the Cloudflare Tunnel: $repo/server/provision/tunnel-up.sh"

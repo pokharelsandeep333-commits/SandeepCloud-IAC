@@ -399,8 +399,8 @@ From the laptop, with normal DNS (no `--resolve`):
 - [ ] **Watchtower** is running: `docker logs sandeepcloud_watchtower --tail 20`, with no auth errors.
 - [ ] **Uptime Kuma** opens over the tailnet on port 3001, and its monitors go green.
 - [ ] 🏠 **The tunnel:** the dashboard shows `sandeepcloud` as **Healthy**, and nginx logs real visitor IPs (CF-Connecting-IP), not Docker's gateway.
-- [ ] **Wazuh:** both agents show **Active** in the Wazuh dashboard, under their old agent IDs. Container events arrive too: wait a minute after the agent starts, run `docker exec <any container> true`, and look for rule 87907 from that agent (health checks are silenced on the manager by tuning rules 100102–100113).
-- [ ] **Beszel** (after step 9 reinstalls it): SandeepCloud is green, and **All Containers** lists its 11 containers with live readings.
+- [ ] **Wazuh:** both agents show **Active** in the Wazuh dashboard, under their old agent IDs. Container events arrive too: wait a minute after the agent starts, run `docker exec <any container> true`, and look for rule 87907 from that agent (health checks are silenced on the manager by tuning rules 100102–100114).
+- [ ] **Beszel** (after step 9 sets the new address): the server is green, and **All Containers** lists its containers with live readings (11 on SandeepCloud, 1 on the Ad-Blocker).
 - [ ] **Backups:** `systemctl list-timers 'restic-backup-*'` shows the R2 timer for tonight. After the first nightly run, `systemctl show restic-backup@r2 -p Result` is `success`.
 - [ ] **Ad-Blocker certificate renewal:** `sudo certbot renew --dry-run` passes. If the certificate in the backup has expired, renew it for real first (`sudo certbot renew`, through port 80, once DNS points at the new server): DoH doesn't work until then.
 
@@ -408,10 +408,7 @@ From the laptop, with normal DNS (no `--resolve`):
 
 - [ ] **Tailscale:** free the name first. While the old server is kept as the way back, **rename** its node (for example `<host>-old`) instead of deleting it: a deleted node can't rejoin when that server starts again, and it has no port 22. Delete it once the old server is gone. Then rename the new node (`<host>-1` → `<host>`), so `ssh sandeepcloud` and `ssh adblocker` reach the new servers.
 - [ ] **Anything pinned to the old Tailscale IPs:** the homelab watcher's Uptime Kuma check, and any `~/.ssh/config` entry that uses an IP instead of the name.
-- [ ] **Beszel (SandeepCloud only):** `restore.sh` doesn't install the resource agent, so reinstall it from the Homelab working folder, on the Dell, after the rename above (both scripts SSH to `sandeepcloud`):
-  1. `scripts\install-beszel-sandeepcloud.ps1`, pasting the public key from the hub's **Add System** dialog (the hub's key; it doesn't change). It reads the server's Tailscale IP itself.
-  2. `scripts\enable-beszel-containers.ps1 -Target SandeepCloud` for the container stats.
-  3. In the dashboard, **edit** the SandeepCloud system's Host/IP to the new Tailscale IP, so its history stays. Don't add a second system.
+- [ ] **Beszel:** `restore.sh` installs the resource agent. In the dashboard, **edit** the system's Host/IP to the new Tailscale IP, so its history stays. Don't add a second system. If the agent is missing: `sudo bash /home/ubuntu/SandeepCloud-IAC/server/beszel/install.sh`.
 - [ ] **Homelab backups:** fill in `/etc/restic/homelab.env` on each new server, then `sudo systemctl enable --now restic-backup-homelab.timer`. The next Sunday run should end in `success`.
 - [ ] **DNS TTL:** set `dns.` back to Auto. In `terraform.tfvars`, remove `adblocker_ttl` (or set it to `1`), then plan: exactly 1 to change, the `ttl` going from `60` to `1`. Apply, then `terraform plan` → `No changes.`
 - [ ] **Ad-Blocker, if its public IP changed:** put the new address in `server/adblocker/site/index.html` and tell the people who set it up on Windows or Linux, since those use the IP.
@@ -453,7 +450,7 @@ The drill is also where these get tried, since a mistake there can't break a liv
 
 | Missing | Effect on this runbook | Tracked as |
 |---|---|---|
-| The Beszel agent in `provision/` | Step 9 reinstalls it by hand from the Homelab folder | Open |
+| The Beszel step in `restore.sh` | Added 2026-12-23. The installer ran on both live servers; the step hasn't run in a full restore yet | Open |
 | A static MAC in `New-SandeepCloudVM.ps1` | Step 2 sets it by hand | Open |
 | Starting Nextcloud when another app's image can't be pulled | `restore.sh` leaves that app out and prints the command to add it later. It still stops if `nextcloud`, `db`, `redis` or `nginx` has no image: fix that, then start again on a clean VM | Changed 2026-12-21, not run in a full restore yet |
 | Parts no run has covered | The 🏠 path ran for real on 2026-10-28 and the ☁️ drill on 2026-12-21, both SandeepCloud. The Ad-Blocker was restored on Azure on 2026-12-23. `--from homelab` hasn't run | Open |

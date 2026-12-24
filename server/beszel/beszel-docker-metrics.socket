@@ -1,0 +1,12 @@
+[Unit]
+Description=Beszel Docker statistics socket - local Unix only
+
+[Socket]
+ListenStream=/run/beszel-docker-metrics.sock
+SocketMode=0660
+SocketUser=root
+SocketGroup=beszel-metrics
+RemoveOnStop=true
+
+[Install]
+WantedBy=sockets.target
