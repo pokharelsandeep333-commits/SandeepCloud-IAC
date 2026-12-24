@@ -24,7 +24,7 @@
 }
 html { scroll-padding-top: 6rem; }
 /* Sections have room above their heading already, so a link stops right at their top edge */
-#how, #setup, #check, #know { scroll-margin-top: -6rem; }
+#how, #check, #know { scroll-margin-top: -6rem; }
 :is(h1, h2, h3, p, ul, ol, dl, dd) { margin: 0; padding: 0; }
 :is(ul, ol) { list-style: none; }
 [hidden] { display: none !important; }
@@ -58,6 +58,12 @@ html { overflow-anchor: none; }
 @media (hover: hover) { .nav li a:hover { background: rgb(12 14 18 / .06); } }
 
 .pill { position: fixed; padding: .875rem .5rem 0; }
+/* Move the outer header independently of the bar's existing entrance animation. */
+.pill[inert] { opacity: 0; transform: translateY(-5rem); }
+@media (prefers-reduced-motion: no-preference) {
+  .pill { transition: opacity .22s, transform .3s var(--sc-ease-out); }
+  .pill[inert] { transition: opacity .2s, transform .27s ease-in; }
+}
 .pill .nav-bar { width: fit-content; height: 3rem; gap: .15rem; padding: 0 .4rem 0 .35rem; border-radius: 99px; background: rgb(255 255 255 / .68); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 0 0 1px rgb(255 255 255 / .7), 0 12px 32px -12px rgb(20 45 85 / .38), 0 1px 3px rgb(12 14 18 / .08); }
 .pill .nav-mark { position: relative; gap: .5rem; min-height: 2.3rem; padding: 0 .75rem 0 .6rem; background: rgb(255 255 255 / .5); box-shadow: 1px 0 1px rgb(20 45 85 / .13); color: #0956b0; font-size: .86rem; }
@@ -191,15 +197,20 @@ html:not(.acts) .filter-head > * { grid-area: auto; }
 
 :root { --sheet: 2.6rem; }
 /* ---- Setup: the hero's moving glass runs behind the whole section. The white sections before and after lie on it as sheets ---- */
-.setup { position: relative; z-index: 1; margin-top: calc(var(--sheet) * -1); padding: calc(clamp(4.5rem, 8vw, 8rem) + var(--sheet)) 0 calc(clamp(5rem, 9vw, 9rem) + var(--sheet)); outline: 0; --mx: 0; --my: 0; }
+.setup { position: relative; z-index: 1; margin-top: calc(var(--sheet) * -1); --mx: 0; --my: 0;
+  --setup-top: calc(var(--sheet) + min(10rem, 22svh));
+  padding: var(--setup-top) 0 calc(clamp(5rem, 9vw, 9rem) + var(--sheet));
+  /* Links skip the space after the filter and land just above the picker. */
+  scroll-margin-top: calc(clamp(2rem, 11.7svh, 6rem) - var(--setup-top) - 6rem); }
+.setup:focus:not(:focus-visible) { outline: 0; }
 .setup-glass { position: absolute; inset: 0; overflow: clip; background: radial-gradient(70rem 50rem at 74% 30%, var(--glass-accent), transparent 72%), linear-gradient(180deg, var(--glass-lift), var(--glass-base)); }
+.setup-glass::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#f5faff66, #f5faff22 56%); pointer-events: none; }
 /* As tall as the screen and pinned to it, so the section slides over the glass */
 .setup-glass canvas { display: block; position: sticky; top: 0; width: 100%; height: 100vh; height: 100lvh; opacity: 0; transition: opacity .9s var(--sc-ease-out); }
 .setup-glass canvas.on { opacity: 1; }
 .setup > .wrap { position: relative; }
-.setup-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 3rem; margin-bottom: clamp(1.8rem, 3.4vw, 3rem); }
-.setup-head p { color: #3b4250; font-size: 1.125rem; }
-html:not(.js) .setup-head p { display: none; }
+.setup-head { margin-bottom: 2rem; }
+.setup-head h2 { font-size: clamp(2rem, 4.2vw, 3.2rem); }
 /* A full pill in the menu bar's glass, a little taller */
 .devices { position: relative; display: flex; gap: .2rem; padding: .3125rem; border-radius: 99px; background: rgb(255 255 255 / .5);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), inset 0 0 0 1px rgb(255 255 255 / .55), inset 0 -1px 2px rgb(38 78 134 / .16), 0 14px 34px -18px rgb(20 45 85 / .5); }
@@ -212,7 +223,7 @@ html:not(.js) .setup-head p { display: none; }
 @media (hover: hover) { .devices a:not([aria-selected="true"]):hover { background: rgb(255 255 255 / .5); color: var(--sc-ink); } }
 
 /* The card is a slab of the same glass: white where there is text, clear behind the picture */
-.panel { position: relative; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); margin-top: 1rem; border-radius: 1.7rem; overflow: hidden; scroll-margin-top: 12.4rem; box-shadow: 0 2px 4px rgb(20 45 85 / .1), 0 50px 80px -44px rgb(20 60 125 / .6); }
+.panel { position: relative; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); margin-top: 2.1rem; border-radius: 1.7rem; overflow: hidden; scroll-margin-top: 12.4rem; box-shadow: 0 2px 4px rgb(20 45 85 / .1), 0 50px 80px -44px rgb(20 60 125 / .6); }
 .panel::after { content: ""; position: absolute; z-index: 2; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .8), inset 0 2px 1px #fff, inset 0 -2px 3px rgb(38 78 134 / .2); }
 /* Changing device: the pill slides over, the old steps fade away and the new ones glide in from that side while the picture
    turns to face you. Only opacity and transforms move, so it stays smooth on small laptops */
@@ -459,6 +470,8 @@ footer svg { width: 1.25rem; height: 1.25rem; fill: currentColor; }
 }
 /* Phones: all five in one row, the icon above its name */
 @media (max-width: 740px) {
+  .setup-head { margin-bottom: 1.5rem; }
+  .panel { margin-top: 1.65rem; }
   .devices { gap: 0; }
   .devices a { flex: 1 1 auto; flex-direction: column; gap: .2rem; min-height: 3.25rem; padding: 0 .3rem; font-size: clamp(.7rem, 3.2vw, .875rem); }
 }
