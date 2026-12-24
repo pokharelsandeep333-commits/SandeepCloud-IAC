@@ -59,13 +59,16 @@ function startGlass(canvas) {
   const uniform = (name) => gl.getUniformLocation(program, name);
   const [res, time, rib] = ["res", "time", "rib"].map(uniform);
 
-  // Soft by design, so it draws one pixel per CSS pixel even on sharp screens
+  // Cap the soft background at a full HD pixel budget. Keep the ribs in CSS pixels.
   const size = () => {
-    canvas.width = Math.max(1, canvas.clientWidth);
-    canvas.height = Math.max(1, canvas.clientHeight);
+    const w = Math.max(1, canvas.clientWidth);
+    const h = Math.max(1, canvas.clientHeight);
+    const scale = Math.min(1, Math.sqrt((1920 * 1080) / (w * h)));
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(res, canvas.width, canvas.height);
-    gl.uniform1f(rib, canvas.width < 700 ? 30 : 44);
+    gl.uniform1f(rib, (w < 700 ? 30 : 44) * canvas.width / w);
   };
   let frame = 0;
   let seen = true;
@@ -90,8 +93,6 @@ function startGlass(canvas) {
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
 
-const STACKED = matchMedia("(max-width: 760px), (max-width: 1000px) and (orientation: portrait)"); // as in style.css
-
 function startPane(act, scene) {
   const canvas = scene.querySelector("canvas");
   const paneBox = scene.querySelector(".pane");
@@ -111,7 +112,7 @@ function startPane(act, scene) {
     const box = scene.getBoundingClientRect();
     const p = paneBox.getBoundingClientRect();
     const dpr = Math.min(devicePixelRatio || 1, 2);
-    const tall = STACKED.matches;
+    const tall = p.width > box.width / 2; // CSS puts the pane across the scene when stacked
     view = { w: box.width, h: box.height, dpr, tall };
     pane = { x: p.left - box.left, y: p.top - box.top, w: p.width, h: p.height, r: parseFloat(getComputedStyle(paneBox).borderRadius) };
     canvas.width = Math.round(view.w * dpr);
@@ -121,11 +122,15 @@ function startPane(act, scene) {
     const count = Math.max(6, Math.round(pane.w / (tall ? 30 : 40)));
     ribs = { count, w: pane.w / count };
 
-    const px = tall ? Math.min(28, Math.max(18, view.w * 0.034)) : Math.min(28, Math.max(17, view.w * 0.021), (pane.h / 8) * 0.62);
+    // Short screens fit fewer examples. Always show at least one passing and one blocked.
+    const fontSize = tall ? Math.min(28, Math.max(18, view.w * 0.034)) : Math.min(34, view.w * 0.021);
+    const space = tall ? pane.y - 34 : pane.h;
+    const rows = Math.max(2, Math.min(tall ? 6 : 8, Math.floor(space / (fontSize * 1.3))));
+    const px = Math.min(fontSize, Math.max(12, space / (rows * 1.3)));
     view.font = `500 ${px}px Geist, system-ui, sans-serif`;
     ctx.font = view.font;
     const left = parseFloat(getComputedStyle(scene).paddingLeft);
-    names = all.slice(0, tall ? Math.min(6, Math.floor((pane.y - 34) / (px * 1.3))) : 8).map((item) => ({ ...item, width: ctx.measureText(item.name).width }));
+    names = all.slice(0, rows).map((item) => ({ ...item, width: ctx.measureText(item.name).width }));
     const widest = Math.max(...names.map((n) => n.width));
     const kept = names.filter((n) => !n.ad);
     if (tall) {
