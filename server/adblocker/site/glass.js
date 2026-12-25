@@ -72,16 +72,20 @@ function startGlass(canvas) {
   };
   let frame = 0;
   let seen = true;
+  let lastDraw = -Infinity;
   const draw = (now) => {
+    frame = requestAnimationFrame(draw);
+    // The backdrop moves slowly. Keep the phone and scroll rendering at native speed.
+    if (now - lastDraw < 32) return;
+    lastDraw = now;
     gl.uniform1f(time, now / 1000 + 12);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    frame = requestAnimationFrame(draw);
   };
   const run = () => {
     cancelAnimationFrame(frame);
-    if (seen && !document.hidden) frame = requestAnimationFrame(draw);
+    if (seen && !document.hidden && !gl.isContextLost()) frame = requestAnimationFrame(draw);
   };
-  canvas.addEventListener("webglcontextlost", () => { canvas.classList.remove("on"); });
+  canvas.addEventListener("webglcontextlost", () => { cancelAnimationFrame(frame); canvas.classList.remove("on"); });
   new ResizeObserver(size).observe(canvas);
   new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; run(); }).observe(canvas);
   document.addEventListener("visibilitychange", run);
@@ -235,9 +239,10 @@ function startPane(act, scene) {
     frame = gap === 0 || Math.abs(gap) < 0.0006 ? 0 : requestAnimationFrame(tick);
   };
   let seen = false;
-  const wake = () => { if (seen && !frame) frame = requestAnimationFrame(tick); };
+  const wake = () => { if (seen && !document.hidden && !frame) frame = requestAnimationFrame(tick); };
   const again = () => { layout(); draw(now); wake(); };
   new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; wake(); }, { rootMargin: "20%" }).observe(scene);
+  document.addEventListener("visibilitychange", wake);
   addEventListener("scroll", wake, { passive: true });
   scene.classList.add("on");
   new ResizeObserver(again).observe(scene);

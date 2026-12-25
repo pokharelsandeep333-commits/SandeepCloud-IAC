@@ -107,6 +107,101 @@ function startScroll() {
   }).observe(document.body);
 }
 
+/* Keep the clock local and split the headline into strips that follow the scroll. */
+function startHero() {
+  const hero = document.querySelector(".hero");
+  const clock = hero.querySelector(".status b");
+  const keyword = hero.querySelector(".keyword");
+  new ResizeObserver(([entry]) => {
+    hero.style.setProperty("--hero-height", entry.target.offsetHeight + "px");
+  }).observe(hero.querySelector(".hero-in"));
+  let timer;
+  const updateTime = () => {
+    clearTimeout(timer);
+    if (document.hidden) return;
+    clock.textContent = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    timer = setTimeout(updateTime, 60000 - Date.now() % 60000 + 50);
+  };
+  updateTime();
+  document.addEventListener("visibilitychange", updateTime);
+
+  // The original text stays in the heading for assistive technology and text selection.
+  for (let i = 0; i < 8; i++) {
+    const slice = document.createElement("i");
+    slice.setAttribute("aria-hidden", "true");
+    slice.dataset.word = keyword.textContent;
+    slice.style.setProperty("--i", i);
+    slice.style.setProperty("--sign", i % 2 ? -1 : 1);
+    keyword.append(slice);
+  }
+  keyword.dataset.word = keyword.textContent;
+  keyword.classList.add("split");
+}
+
+/* Two fixed DNS-over-HTTPS checks. No dashboard access or visitor-supplied names. */
+async function testLookup(name) {
+  const bytes = [0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+  for (const label of name.split(".")) bytes.push(label.length, ...new TextEncoder().encode(label));
+  const query = Uint8Array.from([...bytes, 0, 0, 1, 0, 1]);
+  const started = performance.now();
+  const response = await fetch("/dns-query", {
+    method: "POST", headers: { Accept: "application/dns-message", "Content-Type": "application/dns-message" },
+    body: query, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store", redirect: "error",
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok || response.headers.get("content-type")?.split(";")[0] !== "application/dns-message") return null;
+  const answer = new Uint8Array(await response.arrayBuffer());
+  const ms = Math.round(performance.now() - started);
+  // Only count a successful answer to this exact question. The two probes expect a direct IPv4 record.
+  const packet = new DataView(answer.buffer);
+  const at = query.length;
+  if (answer.length < at + 16 || packet.getUint16(0) !== 0 || (packet.getUint16(2) & 0xfa0f) !== 0x8000 ||
+      packet.getUint16(4) !== 1 || !packet.getUint16(6) || !query.subarray(12).every((b, i) => b === answer[i + 12]) ||
+      packet.getUint16(at) !== 0xc00c || packet.getUint16(at + 2) !== 1 || packet.getUint16(at + 4) !== 1 ||
+      packet.getUint16(at + 10) !== 4) return null;
+  return { blocked: packet.getUint32(at + 12) === 0, ms };
+}
+
+function startMetrics() {
+  const field = (id) => document.getElementById(id);
+  document.querySelector(".dns-summary").hidden = false;
+  field("resolver").hidden = false;
+  let replies = 0, requests = 0, blocked = 0, tests = 0;
+  let last = 0, timer, pending = false;
+  const refresh = async () => {
+    clearTimeout(timer);
+    if (document.hidden || pending) return;
+    const remaining = last + 60000 - Date.now();
+    if (remaining > 0) {
+      timer = setTimeout(refresh, remaining);
+      return;
+    }
+    pending = true;
+    const [normal, ad] = await Promise.all(["example.com", "doubleclick.net"].map(name => testLookup(name).catch(() => null)));
+    pending = false;
+    last = Date.now();
+    requests += 2;
+    replies += Number(!!normal) + Number(!!ad);
+    if (ad) {
+      tests++;
+      if (ad.blocked) blocked++;
+    }
+    const ok = normal && !normal.blocked;
+    const timing = ok ? normal.ms + " ms" : "";
+    document.documentElement.dataset.dns = ok ? "online" : "unknown";
+    field("availability").textContent = ok ? "DNS online" : "DNS check failed";
+    field("latency").textContent = timing;
+    field("health").textContent = ok ? "Online" : "Unverified";
+    field("roundtrip").textContent = timing || "No result";
+    field("replies").textContent = replies + " / " + requests;
+    field("filtered").textContent = ad ? blocked + " / " + tests : "No result";
+    field("sample-time").textContent = "Checked " + new Date(last).toLocaleTimeString();
+    if (!document.hidden) timer = setTimeout(refresh, 60000);
+  };
+  document.addEventListener("visibilitychange", refresh);
+  requestAnimationFrame(() => requestAnimationFrame(refresh));
+}
+
 /* ---- Device tabs ---- */
 function guessDevice() {
   const ua = navigator.userAgent;
@@ -133,6 +228,8 @@ function startTabs() {
   const place = () => {
     list.style.setProperty("--x", `${tabs[open].offsetLeft}px`);
     list.style.setProperty("--w", `${tabs[open].offsetWidth}px`);
+    list.style.setProperty("--y", `${tabs[open].offsetTop}px`);
+    list.style.setProperty("--h", `${tabs[open].offsetHeight}px`);
   };
   new ResizeObserver(place).observe(list);
   // The old steps fade away on top while the new ones come in below, from the side the new tab is on
@@ -196,7 +293,11 @@ function startTabs() {
   addEventListener("hashchange", () => { if (fromHash() >= 0) pick(fromHash()); });
   const label = { iphone: "iPhone or iPad", mac: "Mac", android: "Android", windows: "Windows PC", linux: "Linux computer" };
   for (const cta of document.querySelectorAll(".cta")) {
-    cta.textContent = `Set up my ${label[panels[mine].id]}`;
+    const narrow = matchMedia("(max-width: 56em)");
+    const hero = cta.closest(".hero");
+    const fit = () => { cta.textContent = hero && narrow.matches ? "Set up DNS" : "Set up my " + label[panels[mine].id]; };
+    if (hero) narrow.addEventListener("change", fit);
+    fit();
     // The button names a device, so it opens that device's steps whatever tab was open
     cta.addEventListener("click", () => pick(mine));
   }
@@ -224,6 +325,12 @@ function startCopy() {
       try {
         await navigator.clipboard.writeText(box.querySelector("code").textContent);
       } catch {
+        const range = document.createRange();
+        range.selectNodeContents(box.querySelector("code"));
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        button.setAttribute("aria-label", "Copy failed. Text selected for manual copying.");
         return;
       }
       button.replaceChildren(icon("check2"));
@@ -288,10 +395,10 @@ function startTest() {
       words.textContent = "This page can\u2019t reach its own server, so the test says nothing. Check your connection and try again.";
       write("No answer", "bent");
     } else if (ad) {
-      words.textContent = "The ad server answered, so ads are not blocked here. If you just changed the setting, restart your browser. A VPN, or a browser with its own secure DNS setting, can also go around it.";
+      words.textContent = "The ad server answered. If you just changed your DNS settings, restart your browser. A VPN or your browser’s secure DNS setting may override them.";
       write("Ad arrived", "clear bad");
     } else {
-      words.textContent = "The ad server couldn\u2019t be reached, so ads are blocked on this device. An ad blocker in your browser gives the same result.";
+      words.textContent = "The ad server didn’t answer. DNS filtering, a browser blocker or a connection issue can all cause this result.";
       write("Ad blocked", "clear good");
     }
     button.removeAttribute("aria-disabled");
@@ -345,8 +452,11 @@ startCopy();
 startTest();
 startScroll();
 startSetup();
+startHero();
 startGlass(document.getElementById("glass"));
 startPane(document.getElementById("how"), document.getElementById("scene"));
+
+startMetrics();
 
 // The page is ready: two frames later the hero's entrance starts (see hold.js)
 requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("hold")));

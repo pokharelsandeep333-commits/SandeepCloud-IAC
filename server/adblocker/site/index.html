@@ -82,8 +82,12 @@
       <div class="glass" aria-hidden="true"><canvas id="glass"></canvas></div>
       <div class="hero-in wrap">
         <div class="hero-copy">
-          <h1 id="title"><span>Most</span> <span>ads</span> <span>never</span> <span>arrive.</span></h1>
-          <p>This is a free ad-blocking DNS. Change one setting and your phone or computer stops loading most ads and many known scam sites, in apps as well as the browser. No app, no account.</p>
+          <a class="dns-summary" href="#resolver" hidden>
+            <i class="signal" aria-hidden="true"></i><span id="availability">Checking DNS</span><span id="latency"></span>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>
+          </a>
+          <h1 id="title" aria-label="Most ads never arrive."><span>Most</span> <span class="keyword">ads</span> <span>never</span> <span>arrive.</span></h1>
+          <p>Block most ads and known scam sites across apps and browsers. One free DNS setting. No account needed.</p>
           <a class="btn big cta" href="#setup">Set up my device</a>
         </div>
         <!-- A page full of ads. Scrolling shreds them on the ribs of the glass -->
@@ -93,28 +97,46 @@
             <div class="mobile">
               <i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i><i class="edge"></i>
               <div class="mobile-screen">
-                <div class="status"><b>9:41</b><span><svg viewBox="0 0 18 12"><path d="M1 8h2v4H1zM6 5.5h2V12H6zM11 3h2v9h-2zM16 0h2v12h-2z"/></svg><svg viewBox="0 0 27 13"><path d="M4 .5h15.5A3.5 3.5 0 0 1 23 4v5a3.5 3.5 0 0 1-3.5 3.5H4A3.5 3.5 0 0 1 .5 9V4A3.5 3.5 0 0 1 4 .5z" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="17" height="9" rx="2.2"/><path d="M24.5 4.5v4q1.5-.6 1.5-2t-1.5-2z" opacity=".5"/></svg></span></div>
+                <div class="status"><b>9:41</b><span><svg viewBox="0 0 18 12"><path d="M1 8h2v4H1zM6 5.5h2V12H6zM11 3h2v9h-2zM16 0h2v12h-2z"/></svg><svg viewBox="0 0 16 12"><path d="M0 3.6Q8 -3 16 3.6l-1.8 1.9Q8 .4 1.8 5.5zm3 3.1q5-4.2 10 0l-1.8 1.9q-3.2-2.7-6.4 0zM6 9.8q2-1.7 4 0L8 12z"/></svg><svg viewBox="0 0 27 13"><path d="M4 .5h15.5A3.5 3.5 0 0 1 23 4v5a3.5 3.5 0 0 1-3.5 3.5H4A3.5 3.5 0 0 1 .5 9V4A3.5 3.5 0 0 1 4 .5z" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="17" height="9" rx="2.2"/><path d="M24.5 4.5v4q1.5-.6 1.5-2t-1.5-2z" opacity=".5"/></svg></span></div>
+                <div class="recipe-nav">
+                  <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h12"/></svg>
+                  Weeknight
+                  <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+                </div>
                 <img class="lead" src="/photo-basket.webp" alt="" width="720" height="700">
                 <div class="story">
+                  <div class="recipe-label">Dinner recipes
+                    <svg viewBox="0 0 24 24"><path d="M5 21V5q0-2 2-2h10q2 0 2 2v16l-7-5z"/></svg>
+                  </div>
                   <p class="site-title">Roasted zucchini, squash and tomatoes</p>
-                  <p class="site-meta">40 minutes, serves 4</p>
+                  <div class="byline">By <b>Mara Ellis</b></div>
+                  <p class="site-meta">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></svg>40 min
+                    <svg viewBox="0 0 24 24"><path d="M2 10h20a10 10 0 0 1-20 0ZM8 21h8M8 6V4m4 2V2m4 4V4"/></svg>Serves 4
+                  </p>
                   <ul>
                     <li>3 zucchini</li>
                     <li>1 yellow squash</li>
                     <li>1 lb ripe tomatoes</li>
                     <li>4 cloves of garlic</li>
                   </ul>
-                  <p class="site-text">Heat the oven to 400 degrees. Cut everything into thick slices and lay them in one layer.</p>
+                  <p class="site-text">Heat the oven to 400&deg;F. Cut the vegetables into thick slices and spread them on a sheet pan.</p>
                 </div>
-                <div class="address"><span><svg viewBox="0 0 10 13"><path d="M2 5V3.5a3 3 0 0 1 6 0V5h.5A1.5 1.5 0 0 1 10 6.5v5A1.5 1.5 0 0 1 8.5 13h-7A1.5 1.5 0 0 1 0 11.5v-5A1.5 1.5 0 0 1 1.5 5zm1.3 0h3.4V3.5a1.7 1.7 0 0 0-3.4 0z"/></svg>weeknight.example</span></div>
+                <div class="address"><span>
+                  <svg class="page-tools" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="10" rx="2"/><path d="M4 17h16M4 21h16"/></svg>
+                  <svg viewBox="0 0 10 13"><path d="M2 5V3.5a3 3 0 0 1 6 0V5h.5A1.5 1.5 0 0 1 10 6.5v5A1.5 1.5 0 0 1 8.5 13h-7A1.5 1.5 0 0 1 0 11.5v-5A1.5 1.5 0 0 1 1.5 5zm1.3 0h3.4V3.5a1.7 1.7 0 0 0-3.4 0z"/></svg>weeknight.example
+                  <svg class="reload" viewBox="0 0 24 24"><path d="M20 11a8.5 8.5 0 1 1-6-7l3 1M14 1l4 4-4 4"/></svg>
+                </span></div>
                 <div class="glare"></div>
               </div>
               <div class="island"></div>
             </div>
-            <div class="ad ad-2"><div class="ad-card"><div class="tag"><span>Ad</span><i></i></div><img src="/photo-peak.webp" alt="" width="440" height="620"><div class="over"><b>Fly north from $249</b><span>Book by Sunday</span></div></div></div>
-            <div class="ad ad-1"><div class="ad-card"><div class="tag"><span>Ad</span><i></i></div><img src="/photo-coffee.webp" alt="" width="640" height="380"><div class="under"><p><b>Better coffee at home</b><span>First bag half price</span></p><u>Shop</u></div></div></div>
+            <div class="ad ad-2"><div class="ad-card"><div class="tag"><span>Ad</span><i></i></div><img src="/photo-peak.webp" alt="" width="440" height="620">
+              <div class="airline"><svg viewBox="0 0 24 24"><path d="m2 11 2-1 4 2 5-5-9-4 2-2 11 2C21-1 25 0 21 5l-2 2 2 11-2 2-4-9-5 5 2 4-1 2-4-5z"/></svg>North Air</div>
+              <div class="over"><b>Fly north<br>from $249</b><span>Book by Sunday</span></div></div></div>
+            <div class="ad ad-1"><div class="ad-card"><div class="tag"><span>Ad</span><i></i></div><div class="coffee-label"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="7" ry="10" transform="rotate(35 12 12)"/><path d="M16 4c-6 4-2 10-9 16"/></svg>Ember</div><img src="/photo-coffee.webp" alt="" width="640" height="380"><div class="under"><p><b>Better coffee<br>at home</b><span>First bag half price</span></p><u>Shop</u></div></div></div>
             <div class="ad ad-4"><div class="ad-card"><i class="app"></i><p><b>Bubble Rush</b><span>Ad &middot; Free puzzle game</span></p><u>Get</u></div></div>
-            <div class="ad ad-3"><div class="ad-card"><div class="tag"><span>Ad</span><i></i></div><img src="/photo-flats.webp" alt="" width="560" height="330"><div class="under"><p><b>New homes this May</b><span>Book a viewing</span></p></div></div></div>
+            <div class="ad ad-3"><div class="ad-card"><div class="tag"><span>Ad</span><i></i></div><div class="homes-label"><svg viewBox="0 0 24 24"><path d="M2 21V10l9-7v18M7 21V12l9-7v16M12 21v-7l9-7v14"/></svg>Forma</div><img src="/photo-flats.webp" alt="" width="560" height="330"><div class="under"><p><b>New homes this May</b><span>Book a viewing</span></p><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></div></div></div>
           </div>
         </div>
       </div>
@@ -384,13 +406,26 @@ EOF</code></div>
     <div class="wrap">
       <div class="check-copy">
         <h2>See if it works</h2>
-        <p>This asks your device to load one tiny file from an ad server. If it can&rsquo;t, ads are being blocked.</p>
+        <p>See whether your device can load a tiny file from an ad server. Browser extensions can also block this request.</p>
         <button type="button" class="btn big" id="run">Try to load an ad</button>
       </div>
       <div class="check-result">
         <div class="plate" id="verdict" aria-hidden="true"></div>
         <p id="verdict-text" role="status">Just changed the setting? Restart your browser first.</p>
         <noscript><p>The test needs JavaScript. You can open doubleclick.net instead: it shouldn&rsquo;t load.</p></noscript>
+      </div>
+      <div class="resolver" id="resolver" hidden>
+        <div class="resolver-title">
+          <h3>DNS service checks</h3>
+          <span id="sample-time"></span>
+        </div>
+        <dl>
+          <div><dt>Resolver</dt><dd><i class="signal" aria-hidden="true"></i><span id="health">Checking</span></dd></div>
+          <div><dt>Response time</dt><dd id="roundtrip">Pending</dd></div>
+          <div><dt>DNS replies</dt><dd id="replies">Pending</dd></div>
+          <div><dt>Ad tests blocked</dt><dd id="filtered">Pending</dd></div>
+        </dl>
+        <p id="sample-note">This tab checks the DNS service every minute while visible. Use the ad test above to check your device.</p>
       </div>
     </div>
   </section>
