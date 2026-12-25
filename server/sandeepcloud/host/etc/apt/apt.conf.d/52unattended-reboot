@@ -1,3 +1,4 @@
-// Audit H4: apply kernel/security updates that need a reboot automatically, at a quiet hour (UTC)
+// Audit H4: apply kernel/security updates that need a reboot automatically, at a quiet hour (UTC).
+// 10:30 UTC is 04:30 in South Dakota (05:30 in summer), after the nightly updates at 04:00 Central.
 Unattended-Upgrade::Automatic-Reboot "true";
-Unattended-Upgrade::Automatic-Reboot-Time "04:30";
+Unattended-Upgrade::Automatic-Reboot-Time "10:30";
