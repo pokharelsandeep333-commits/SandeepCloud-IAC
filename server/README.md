@@ -23,8 +23,8 @@ What runs **inside** the two servers. Terraform or a Hyper-V script builds the m
 | `backup/` | `/etc/restic`, `/usr/local/sbin`, systemd | Written new: restic backups to R2 and the homelab. See [`backup/README.md`](backup/README.md) |
 | `provision/` | first boot (cloud-init) and `restore.sh` | Written new: sets up either server on any cloud or on Hyper-V, then restores it. See [`provision/README.md`](provision/README.md) |
 | `beszel/` | `/usr/local/bin`, `/usr/local/libexec`, `/etc/beszel-agent`, systemd | New 2026-12-23: the resource agent and its statistics-only Docker gateway, one installer for both servers. See [`beszel/README.md`](beszel/README.md) |
-| `sandeepcloud/host/etc/...` | the same path under `/etc` | Copied as-is (2026-10-26): the CIS and audit hardening, applied by `provision/bootstrap.sh` |
-| `adblocker/host/etc/...` | the same path under `/etc` | Copied as-is (2026-10-26): sshd and journald drop-ins |
+| `sandeepcloud/host/etc/...` | the same path under `/etc` | Copied as-is (2026-10-26): the CIS and audit hardening, applied by `provision/bootstrap.sh`. Since 2026-12-24 also the [nightly updates](#nightly-updates) |
+| `adblocker/host/etc/...` | the same path under `/etc` | Copied as-is (2026-10-26): sshd and journald drop-ins. Since 2026-12-24 also the [nightly updates](#nightly-updates) |
 | `homelab/rest-server/docker-compose.yml` | the homelab laptop (WSL), not either server | Written new: the append-only restic target for the weekly backups. See [`backup/README.md`](backup/README.md#-the-homelab-end-rest-server) |
 | `homelab/hyperv/` | the homelab laptop (Hyper-V), not either server | Written new: SandeepCloud's VM, built from the same cloud-init file as the clouds. See [`homelab/hyperv/README.md`](homelab/hyperv/README.md) |
 | `adblocker/adguardhome/docker-compose.yml` | run from the repo clone, `/home/ubuntu/SandeepCloud-IAC` | Rebuilt from `docker inspect` (the old server used `docker run`), then changed 2026-12-23: AdGuard Home v1, DNS over TLS on 853, a health check, a memory limit |
@@ -63,3 +63,17 @@ Kuma status page `homepage` is stored in the backed-up Kuma data directory. It i
 - **Both, the [Beszel](https://beszel.dev/) resource agent:** [`beszel/install.sh`](beszel/README.md), run by `restore.sh`. The hub in the homelab laptop's WSL polls it over the tailnet for CPU, memory, disk and container graphs.
 - **Both:** `server/backup/install.sh <host>`, then the restic credentials and a restore.
 - **Ad-Blocker:** Tailscale, with `tailscale serve --bg --https=8443 http://localhost:8080` for the AdGuard dashboard (tailnet only), host nginx, certbot (webroot `/var/www/certbot`, renewed by `certbot.timer`), and `/etc/nginx/sites-enabled/adguard` → `../sites-available/adguard`.
+
+## Nightly updates
+
+Both servers update themselves with Ubuntu's `unattended-upgrades` (times are US Central):
+
+| Time | What |
+| --- | --- |
+| 03:45 | Refresh the package lists (`apt-daily.timer`) |
+| 04:00 | Install Ubuntu's security and normal updates, plus cloudflared on SandeepCloud (`apt-daily-upgrade.timer`) |
+| 04:30 / 04:50 | Restart SandeepCloud / the Ad-Blocker, only if an update asks for it. The setting is in UTC (10:30 / 10:50), so an hour later in summer |
+
+- **Updated by hand:** Tailscale, the Wazuh agent and the pinned container images (Dependabot PRs).
+- **Check:** `sudo unattended-upgrade --dry-run --debug`, `systemctl list-timers 'apt-daily*'`, and `/var/log/unattended-upgrades/`.
+- **Undo:** delete `/etc/apt/apt.conf.d/52nightly-updates` and both `apt-daily*.timer.d` folders, put the old restart time back (04:30 UTC on SandeepCloud, 09:30 UTC on the Ad-Blocker), then `systemctl daemon-reload` and restart both timers.

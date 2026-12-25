@@ -130,6 +130,9 @@ sshd -t
 systemctl try-reload-or-restart ssh
 sysctl --system >/dev/null
 systemctl restart systemd-journald
+# The nightly update times (apt-daily*.timer.d)
+systemctl daemon-reload
+systemctl restart apt-daily.timer apt-daily-upgrade.timer
 if [ -f /etc/docker/daemon.json ]; then
   systemctl restart docker
 fi

@@ -1,0 +1,13 @@
+// Nightly updates at 04:00 Central (see the apt-daily timer drop-ins in /etc/systemd/system).
+// "always": run at every timer start. With "1", an apt update by hand earlier the same day
+// makes the nightly refresh skip.
+APT::Periodic::Update-Package-Lists "always";
+APT::Periodic::Unattended-Upgrade "always";
+
+// Ubuntu's normal updates, added to the security updates that 50unattended-upgrades allows.
+Unattended-Upgrade::Allowed-Origins {
+	"${distro_id}:${distro_codename}-updates";
+};
+
+// Left out on purpose, updated by hand: Tailscale (the only way in over SSH) and the Wazuh agent
+// (never newer than the manager; also held with apt-mark).
