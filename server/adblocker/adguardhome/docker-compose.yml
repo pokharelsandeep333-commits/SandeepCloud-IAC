@@ -16,6 +16,10 @@ services:
     # The server has 1 GB. Highest use seen was 171 MB (2026-12-23), so past this only AdGuard
     # restarts and the server stays up
     mem_limit: 384m
+    # Docker keeps container logs without a limit by default: 30 MB at most here
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
     command: ["--no-check-update", "-c", "/opt/adguardhome/conf/AdGuardHome.yaml", "-w", "/opt/adguardhome/work"]
     ports:
       - "127.0.0.1:8080:80"
