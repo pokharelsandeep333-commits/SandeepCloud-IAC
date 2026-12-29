@@ -78,8 +78,8 @@ Each server can move alone. Run the steps once per server, or both side by side.
 
 | Server | Sites | Cloudflare record | Data restored (from R2) |
 |---|---|---|---|
-| **SandeepCloud** | `sandeeppokharel.com.np` + `www.` (portfolio; www redirects to the apex), `drive.` (Nextcloud), `wiki.`, `sentry.` (ShiftSentry) | 4 proxied CNAMEs to the tunnel (apex, `drive`, `wiki`, `sentry`); A records if it ever runs on a public IP. `www` is a CNAME to the apex and follows it. SSL mode is Full (strict), so nginx must serve the Cloudflare origin certificate (expires 2041) | ~1 GB: Nextcloud files, MariaDB dump, every `.env`, origin cert, Watchtower's registry login, Uptime Kuma, `~/.ssh`, cron jobs, Wazuh agent identity |
-| **Ad-Blocker** | `dns.sandeeppokharel.com.np` (public DNS over HTTPS and TLS, and the setup page) | 1 A record, **DNS-only** (grey cloud), TTL Auto (300 s), with its own Let's Encrypt certificate | ~5 MB: AdGuard config and stats, `/etc/letsencrypt`, `~/.ssh`, Wazuh agent identity |
+| **SandeepCloud** | `sandeeppokharel.com.np` + `www.` (portfolio; www redirects to the apex), `drive.` (Nextcloud), `wiki.`, `sentry.` (ShiftSentry) | 4 proxied CNAMEs to the tunnel (apex, `drive`, `wiki`, `sentry`); A records if it ever runs on a public IP. `www` is a CNAME to the apex and follows it. SSL mode is Full (strict), so nginx must serve the Cloudflare origin certificate (expires 2041) | ~1 GB: Nextcloud files, MariaDB dump, every `.env`, origin cert, Watchtower's registry login, `~/.ssh`, cron jobs, Wazuh agent identity |
+| **Ad-Blocker** | `dns.sandeeppokharel.com.np` (public DNS over HTTPS and TLS, and the setup page) | 1 A record, **DNS-only** (grey cloud), TTL Auto (300 s), with its own Let's Encrypt certificate | ~10 MB: AdGuard config and stats, Uptime Kuma, `/etc/letsencrypt`, `~/.ssh`, Wazuh agent identity |
 
 The full lists: [`server/backup/sandeepcloud.include`](../server/backup/sandeepcloud.include), [`server/backup/adblocker.include`](../server/backup/adblocker.include).
 
@@ -123,7 +123,7 @@ These open the backups, so the backups can't hold them. [`server/backup/README.m
     "src":   "tag:drill",
     "proto": "tcp",
     "deny":  ["wazuh-laptop:22", "wazuh-laptop:443", "wazuh-laptop:1514", "wazuh-laptop:8000",
-              "sandeepcloud:22", "sandeepcloud:443", "sandeepcloud:3001"],
+              "sandeepcloud:22", "sandeepcloud:443", "adblocker:3443"],
   },
 
   // in "ssh": your own devices can log in to it as ubuntu
@@ -180,9 +180,6 @@ The zone is in Terraform: [`envs/cloudflare/`](../envs/cloudflare/), imported 20
 # Nextcloud read-only from here on. This is where the downtime starts
 docker exec -u www-data sandeepcloud_nextcloud_1 php occ maintenance:mode --on
 
-# Things that shouldn't run twice: Uptime Kuma (double alerts)
-docker stop uptime-kuma
-
 # A fresh dump, then the final backup (the dump check needs a dump newer than 26 h)
 sudo /usr/local/sbin/nextcloud-db-dump.sh
 sudo systemctl start restic-backup@r2.service
@@ -197,6 +194,9 @@ sudo systemctl stop wazuh-agent
 **Ad-Blocker** (`ssh adblocker`). AdGuard keeps answering DoH until DNS moves. Only the stats from the next hour are lost.
 
 ```bash
+# Uptime Kuma shouldn't run twice (double alerts). No alerts from here until the new server runs it
+docker stop uptime-kuma
+
 sudo systemctl start restic-backup@r2.service
 systemctl show restic-backup@r2 -p Result           # must be Result=success
 sudo restic-target r2 snapshots --host adblocker --latest 1
@@ -285,8 +285,8 @@ It asks for the Tailscale auth key, then works through it in order. [`server/pro
 1. Checks: bootstrap done, keys filled in, the snapshot exists, nothing on the server yet.
 2. Joins Tailscale with Tailscale SSH: as `tag:server`, probably named `<host>-1` while the old node exists, or in a drill as `<host>-drill` with `tag:drill`. It's a **new node with a new Tailscale IP**.
 3. Restores the files, then fixes the group owners that differ on a fresh install.
-4. **SandeepCloud:** clones the wiki (if that fails, it goes on without it and prints how to add it later), pulls the images (an app whose image can't be pulled is left out, and the end says how to add it), restores the Nextcloud volume, imports the newest MariaDB dump, starts everything (Kuma included) and re-adds `tailscale serve` for Kuma.
-   **Ad-Blocker:** installs the nginx config, starts AdGuard Home, and adds `tailscale serve` for its dashboard.
+4. **SandeepCloud:** clones the wiki (if that fails, it goes on without it and prints how to add it later), pulls the images (an app whose image can't be pulled is left out, and the end says how to add it), restores the Nextcloud volume, imports the newest MariaDB dump, and starts everything.
+   **Ad-Blocker:** installs the nginx config, starts AdGuard Home and Uptime Kuma, and adds `tailscale serve` for both dashboards.
 5. Starts the Wazuh agent with the restored identity (not with `--drill`).
 6. Turns on the backup timers whose keys are filled in (not with `--drill`).
 7. Writes `/var/lib/sandeepcloud-provision/restore.info`: snapshot ID, database dump, repo commit, start and end time, and the image digests. Copy it into the build log.
@@ -297,10 +297,7 @@ If it stops, fix the cause and look at what it already did before running it aga
 
 ```bash
 cd /home/ubuntu/sandeepcloud && sudo docker compose down -v
-sudo docker compose -f /home/ubuntu/uptime-kuma/docker-compose.yml down -v
 cd / && sudo mv /home/ubuntu/sandeepcloud /home/ubuntu/sandeepcloud.old   # restore.sh wants it gone
-sudo tailscale serve --tcp=3001 off
-sudo tailscale serve --https=3443 off
 sudo /home/ubuntu/SandeepCloud-IAC/server/provision/restore.sh sandeepcloud
 ```
 
@@ -397,17 +394,17 @@ From the laptop, with normal DNS (no `--resolve`):
 - [ ] **`sentry.`** (ShiftSentry) loads and you can sign in.
 - [ ] **DoH:** a device or browser using `https://dns.sandeeppokharel.com.np/dns-query` resolves names and blocks an ad domain. The AdGuard dashboard opens over Tailscale on port 8443 and shows new queries. `https://dns.sandeeppokharel.com.np/` shows the setup page, and an Android phone with the name as its Private DNS (port 853) resolves too.
 - [ ] **Watchtower** is running: `docker logs sandeepcloud_watchtower --tail 20`, with no auth errors.
-- [ ] **Uptime Kuma** opens over the tailnet on port 3001, and its monitors go green.
+- [ ] **Uptime Kuma** (Ad-Blocker) opens over the tailnet on port 3443, and its monitors go green, the push ones included.
 - [ ] 🏠 **The tunnel:** the dashboard shows `sandeepcloud` as **Healthy**, and nginx logs real visitor IPs (CF-Connecting-IP), not Docker's gateway.
 - [ ] **Wazuh:** both agents show **Active** in the Wazuh dashboard, under their old agent IDs. Container events arrive too: wait a minute after the agent starts, run `docker exec <any container> true`, and look for rule 87907 from that agent (health checks are silenced on the manager by tuning rules 100102–100114).
-- [ ] **Beszel** (after step 9 sets the new address): the server is green, and **All Containers** lists its containers with live readings (11 on SandeepCloud, 1 on the Ad-Blocker).
+- [ ] **Beszel** (after step 9 sets the new address): the server is green, and **All Containers** lists its containers with live readings (10 on SandeepCloud, 2 on the Ad-Blocker).
 - [ ] **Backups:** `systemctl list-timers 'restic-backup-*'` shows the R2 timer for tonight. After the first nightly run, `systemctl show restic-backup@r2 -p Result` is `success`.
 - [ ] **Ad-Blocker certificate renewal:** `sudo certbot renew --dry-run` passes. If the certificate in the backup has expired, renew it for real first (`sudo certbot renew`, through port 80, once DNS points at the new server): DoH doesn't work until then.
 
 ## 9. Clean up
 
 - [ ] **Tailscale:** free the name first. While the old server is kept as the way back, **rename** its node (for example `<host>-old`) instead of deleting it: a deleted node can't rejoin when that server starts again, and it has no port 22. Delete it once the old server is gone. Then rename the new node (`<host>-1` → `<host>`), so `ssh sandeepcloud` and `ssh adblocker` reach the new servers.
-- [ ] **Anything pinned to the old Tailscale IPs:** the homelab watcher's Uptime Kuma check, and any `~/.ssh/config` entry that uses an IP instead of the name.
+- [ ] **Anything pinned to the old Tailscale IPs:** the Tailscale access policy's `hosts`, and any `~/.ssh/config` entry that uses an IP instead of the name.
 - [ ] **Beszel:** `restore.sh` installs the resource agent. In the dashboard, **edit** the system's Host/IP to the new Tailscale IP, so its history stays. Don't add a second system. If the agent is missing: `sudo bash /home/ubuntu/SandeepCloud-IAC/server/beszel/install.sh`.
 - [ ] **Homelab backups:** fill in `/etc/restic/homelab.env` on each new server, then `sudo systemctl enable --now restic-backup-homelab.timer`. The next Sunday run should end in `success`.
 - [ ] **DNS TTL:** set `dns.` back to Auto. In `terraform.tfvars`, remove `adblocker_ttl` (or set it to `1`), then plan: exactly 1 to change, the `ttl` going from `60` to `1`. Apply, then `terraform plan` → `No changes.`
@@ -425,7 +422,7 @@ Possible until people write to the new Nextcloud. After that, rolling back loses
 
 1. On the **new** server: `sudo systemctl disable --now cloudflared-tunnel wazuh-agent restic-backup-r2.timer restic-backup-homelab.timer`. The sites are down from here.
 2. Start the **old** VM (`Start-VM sandeepcloud-old`). If step 7 turned its tunnel off, run `sudo systemctl enable --now cloudflared-tunnel` there. Wait for **Healthy**, with one replica.
-3. On the old server, undo step 1 if it ran: `docker exec -u www-data sandeepcloud_nextcloud_1 php occ maintenance:mode --off`, `docker start uptime-kuma`, `sudo systemctl enable --now restic-backup-r2.timer restic-backup-homelab.timer` and `sudo systemctl start wazuh-agent`.
+3. On the old server, undo step 1 if it ran: `docker exec -u www-data sandeepcloud_nextcloud_1 php occ maintenance:mode --off`, `sudo systemctl enable --now restic-backup-r2.timer restic-backup-homelab.timer` and `sudo systemctl start wazuh-agent`.
 4. Check the sites (step 8), then rename the Tailscale nodes back.
 5. Turn the new server off and keep it off (`Set-VM <name> -AutomaticStartAction Nothing`) until you're sure, then destroy it. Give the old VM its automatic start back: `Set-VM sandeepcloud-old -AutomaticStartAction Start -AutomaticStartDelay 60`.
 

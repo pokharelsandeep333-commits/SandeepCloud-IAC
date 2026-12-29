@@ -15,9 +15,9 @@
 #   constraint change).
 # - Docker (server/): the VM has to match main, so a merged image bump gets
 #   deployed on the VM in the same session (pull + up -d, Sandeep's go) and
-#   recorded in the vault IaC notes. An AdGuard Home bump goes to the
-#   Ad-Blocker server the same way. Read its notes first: since v1, a minor
-#   release can break things.
+#   recorded in the vault IaC notes. An AdGuard Home or Uptime Kuma bump goes
+#   to the Ad-Blocker server the same way. Read AdGuard's notes first: since
+#   v1, a minor release can break things.
 
 version: 2
 
@@ -61,9 +61,9 @@ updates:
   - package-ecosystem: "docker-compose"
     directories:
       - "/server/sandeepcloud"
-      - "/server/sandeepcloud/uptime-kuma"
       - "/server/homelab/rest-server"
       - "/server/adblocker/adguardhome"
+      - "/server/adblocker/uptime-kuma"
     schedule:
       interval: "weekly"
       day: "monday"

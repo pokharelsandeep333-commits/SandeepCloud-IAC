@@ -6,6 +6,9 @@
 /opt/adguardhome/work/data/stats.db
 /opt/adguardhome/work/data/sessions.db
 
+# Uptime Kuma: monitors, history, login, push tokens and the Discord webhook (about 4 MB)
+/opt/uptime-kuma/data
+
 # Let's Encrypt account and the dns. certificate (saves a reissue on rebuild)
 /etc/letsencrypt
 

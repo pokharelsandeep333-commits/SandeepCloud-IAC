@@ -324,20 +324,6 @@ EOF
     docker exec -u www-data sandeepcloud_nextcloud_1 php occ preview:cleanup ||
       echo "preview:cleanup failed: run it by hand, or old thumbnails give HTTP 500" >&2
 
-    step "Uptime Kuma"
-    if [ "$drill" = yes ]; then
-      # It would check the live sites and page Discord. Its files are restored; check them by hand
-      echo "drill: not started (data restored in /home/ubuntu/uptime-kuma/data)"
-    else
-      kuma_ok=yes
-      docker compose -f /home/ubuntu/uptime-kuma/docker-compose.yml up -d || kuma_ok=no
-      if [ "$kuma_ok" = no ]; then
-        echo "Uptime Kuma didn't start: going on without it (how to start it later is at the end)" >&2
-      fi
-      tailscale serve --bg --tcp=3001 tcp://localhost:3001
-      # HTTPS with the tailnet's *.ts.net certificate (2026-11-22). 3001 stays for the homelab watcher's push URL.
-      tailscale serve --bg --https=3443 http://localhost:3001
-    fi
     ;;
 
   adblocker)
@@ -367,6 +353,25 @@ EOF
     if [ "$drill" = no ]; then
       # The dashboard, for the tailnet only. nginx has 443 on every address, so Serve uses 8443
       tailscale serve --bg --https=8443 http://localhost:8080
+    fi
+
+    # After AdGuard, and never fatal: DNS matters more than the monitoring
+    step "Uptime Kuma"
+    if [ "$drill" = yes ]; then
+      # It would check the live sites and page Discord. Its files are restored; check them by hand
+      echo "drill: not started (data restored in /opt/uptime-kuma/data)"
+    else
+      kuma_ok=yes
+      if [ ! -s /opt/uptime-kuma/data/kuma.db ]; then
+        # Started empty, Kuma would offer its first-run setup page and watch nothing
+        kuma_ok=no
+        echo "no Uptime Kuma data in this backup: not started (what to do is at the end)" >&2
+      elif ! docker compose -f "$repo/server/adblocker/uptime-kuma/docker-compose.yml" up -d; then
+        kuma_ok=no
+        echo "Uptime Kuma didn't start: going on without it (how to start it later is at the end)" >&2
+      fi
+      # Tailnet only. People, the homelab watcher and SandeepCloud's pushes all use this address
+      tailscale serve --bg --https=3443 http://localhost:3001
     fi
     ;;
 esac
@@ -450,8 +455,9 @@ fi
 if [ "${kuma_ok:-yes}" = no ]; then
   cat <<EOF
 
-Uptime Kuma isn't running. Once its image can be pulled:
-  sudo docker compose -f /home/ubuntu/uptime-kuma/docker-compose.yml up -d
+Uptime Kuma isn't running. It needs its data in /opt/uptime-kuma/data (backups from before it
+moved to this server don't have it: SandeepCloud's do, in /home/ubuntu/uptime-kuma/data) and its image:
+  sudo docker compose -f $repo/server/adblocker/uptime-kuma/docker-compose.yml up -d
 EOF
 fi
 

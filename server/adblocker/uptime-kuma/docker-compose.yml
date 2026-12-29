@@ -1,20 +1,27 @@
 # Uptime Kuma: site monitoring + dead-man's switch for the homelab laptop (2026-10-14).
+# It runs on the Ad-Blocker's server, away from the laptop it watches: if the laptop, the
+# SandeepCloud VM or the home internet goes down, the alert still gets out.
+# Run with compose straight from the repo clone, like AdGuard Home (restore.sh).
 # Reachable ONLY via Tailscale Serve, never published publicly: https://<host>.<tailnet>.ts.net:3443
-# (tailscale serve --bg --https=3443 http://localhost:3001) for people, plus the raw TCP forward
-# (tailscale serve --bg --tcp=3001 tcp://localhost:3001) that the homelab watcher pushes to.
+# (tailscale serve --bg --https=3443 http://localhost:3001), for people and for the pushes from
+# the homelab watcher and SandeepCloud. This server's own backup pushes to 127.0.0.1:3001.
+# /opt/uptime-kuma/data holds the login, the push tokens and the Discord webhook: it goes in the
+# encrypted backup, never in this repo.
 services:
   uptime-kuma:
     # -slim (2026-11-08): no bundled Chromium or embedded MariaDB. Trivy found 844 fixable
     # CRITICAL/HIGH in the full image, mostly Chromium. Safe here: SQLite DB, and no
     # "Real Browser" monitors (only http, keyword, push). Switch back to the full tag to add one.
     # 2.5.12 (2026-11-22): 2.5.11 fixes GHSA-437w-j82f-9vjh (admin-only RCE).
-    image: louislam/uptime-kuma:2.5.13-slim
+    image: louislam/uptime-kuma:2.5.13-slim@sha256:4028be66c425621731407e992343d486f7b74e4e28956de032ce85552285beaa
     container_name: uptime-kuma
     restart: unless-stopped
     ports:
       - "127.0.0.1:3001:3001"
     volumes:
-      - ./data:/app/data
+      - /opt/uptime-kuma/data:/app/data
+    # The server has 1 GB. Kuma uses about 215 MB (2026-12-29), so past this only Kuma restarts
+    # and DNS stays up
     mem_limit: 256m
     pids_limit: 200
     security_opt:

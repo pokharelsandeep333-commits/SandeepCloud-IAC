@@ -13,13 +13,12 @@ What runs **inside** the two servers. Terraform or a Hyper-V script builds the m
 |---|---|---|
 | `sandeepcloud/docker-compose.yml` | `/home/ubuntu/sandeepcloud/` | Copied as-is |
 | `sandeepcloud/nginx.conf` | `/home/ubuntu/sandeepcloud/` (mounted into the nginx container) | Copied as-is, plus the Cloudflare Tunnel's trusted proxy range (Docker's address pool `10.204.0.0/16` from `host/etc/docker/daemon.json`; added 2026-10-27 as `172.16.0.0/12`, moved 2026-11-10). `provision/restore.sh` installs this copy over the one in the backup |
-| `sandeepcloud/uptime-kuma/docker-compose.yml` | `/home/ubuntu/uptime-kuma/` | Copied as-is |
 | `sandeepcloud/logrotate-sandeepcloud-nginx` | `/etc/logrotate.d/sandeepcloud-nginx` | Copied as-is |
 | `sandeepcloud/nextcloud-db-dump.sh` | `/usr/local/sbin/` | Copied as-is: nightly MariaDB dump, 7 days kept |
 | `sandeepcloud/cron.d-nextcloud-db-dump` | `/etc/cron.d/nextcloud-db-dump` | Copied as-is: runs the dump at 05:30 UTC |
 | `sandeepcloud/crontab-ubuntu` | `ubuntu`'s crontab | Copied as-is: Nextcloud `cron.php` every 5 minutes, wiki `git pull` every minute |
 | `sandeepcloud/sync-vault.sh` | `/home/ubuntu/Molecular-Zettelkasten/ec2-deployment/` | Rewritten 2026-11-27: pulls the wiki clone `arc-vault` serves (fast-forward only, one run at a time, timestamped errors) and pushes to an Uptime Kuma push monitor. `provision/restore.sh` installs this copy over the one in the backup. GitHub access is a read-only LLM-Wiki deploy key, `~/.ssh/llm-wiki-deploy`, selected by `~/.ssh/config` |
-| `sandeepcloud/sync-vault.env.example` | `sync-vault.env` next to the script (ubuntu, 0600) | Template: `PUSH_URL`, the Kuma push monitor "Wiki sync" (`http://127.0.0.1:3001/api/push/<token>`) |
+| `sandeepcloud/sync-vault.env.example` | `sync-vault.env` next to the script (ubuntu, 0600) | Template: `PUSH_URL`, the Kuma push monitor "Wiki sync" (Kuma's tailnet address on the Ad-Blocker) |
 | `backup/` | `/etc/restic`, `/usr/local/sbin`, systemd | Written new: restic backups to R2 and the homelab. See [`backup/README.md`](backup/README.md) |
 | `provision/` | first boot (cloud-init) and `restore.sh` | Written new: sets up either server on any cloud or on Hyper-V, then restores it. See [`provision/README.md`](provision/README.md) |
 | `beszel/` | `/usr/local/bin`, `/usr/local/libexec`, `/etc/beszel-agent`, systemd | New 2026-12-23: the resource agent and its statistics-only Docker gateway, one installer for both servers. See [`beszel/README.md`](beszel/README.md) |
@@ -28,6 +27,7 @@ What runs **inside** the two servers. Terraform or a Hyper-V script builds the m
 | `homelab/rest-server/docker-compose.yml` | the homelab laptop (WSL), not either server | Written new: the append-only restic target for the weekly backups. See [`backup/README.md`](backup/README.md#-the-homelab-end-rest-server) |
 | `homelab/hyperv/` | the homelab laptop (Hyper-V), not either server | Written new: SandeepCloud's VM, built from the same cloud-init file as the clouds. See [`homelab/hyperv/README.md`](homelab/hyperv/README.md) |
 | `adblocker/adguardhome/docker-compose.yml` | run from the repo clone, `/home/ubuntu/SandeepCloud-IAC` | Rebuilt from `docker inspect` (the old server used `docker run`), then changed 2026-12-23: AdGuard Home v1, DNS over TLS on 853, a health check, a memory limit |
+| `adblocker/uptime-kuma/docker-compose.yml` | run from the repo clone, `/home/ubuntu/SandeepCloud-IAC` | Moved here from `sandeepcloud/`: site monitoring runs away from the laptop it watches. Data in `/opt/uptime-kuma/data` |
 | `adblocker/nginx/nginx.conf` | `/etc/nginx/nginx.conf` | Copied as-is (Ubuntu default + `server_tokens off`) |
 | `adblocker/nginx/conf.d/00-adguard-common.conf` | `/etc/nginx/conf.d/` | Copied, then changed 2026-12-23: a rate limit for the setup page |
 | `adblocker/nginx/sites-available/adguard` | `/etc/nginx/sites-available/` (symlinked from `sites-enabled/`) | Copied, then changed 2026-12-23: `dns.` only answers DNS over HTTPS, and the dashboard moved to Tailscale |
@@ -44,13 +44,12 @@ What runs **inside** the two servers. Terraform or a Hyper-V script builds the m
 |---|---|
 | `/home/ubuntu/sandeepcloud/.env` (DB passwords) | `/opt/adguardhome/conf/AdGuardHome.yaml` (admin password hash, filters) |
 | `/home/ubuntu/portfolio/.env`, `.env.chat` (the chat API's keys) | `/opt/adguardhome/work/` (query log, stats) |
-| `/home/ubuntu/Molecular-Zettelkasten/ec2-deployment/.env` | |
+| `/home/ubuntu/Molecular-Zettelkasten/ec2-deployment/.env` | `/opt/uptime-kuma/data/` (login, push tokens, Discord webhook) |
 | `/home/ubuntu/ShiftSentry/.env.production` | `/etc/letsencrypt/` (cert for `dns.`; can be reissued) |
 | `/home/ubuntu/sandeepcloud/watchtower/config/` (registry login) | |
 | `/home/ubuntu/sandeepcloud/secrets/resend_smtp_password` (Nextcloud's sending-only Resend key; root:33, 0640) | |
 | `/etc/ssl/cloudflare/origin-key.pem` + `origin.pem` (Cloudflare origin cert) | |
 | Docker volumes `sandeepcloud_data` (Nextcloud files) and `sandeepcloud_db_data` (MariaDB) | |
-| `/home/ubuntu/uptime-kuma/data/` | |
 | `/home/ubuntu/Molecular-Zettelkasten/ec2-deployment/LLM-Wiki/` (the wiki the `arc-vault` container serves) | |
 
 Kuma status page `homepage` is stored in the backed-up Kuma data directory. It includes the Nextcloud, Portfolio, ShiftSentry and Wiki monitors. The Homelab Homepage widget reads this page without an API key using the existing Tailscale HTTPS endpoint.
@@ -59,10 +58,10 @@ Kuma status page `homepage` is stored in the backed-up Kuma data directory. It i
 
 [`provision/`](provision/) now does all of this: `bootstrap.sh` on first boot, `restore.sh` by hand. The list stays as the plain-language version.
 
-- **SandeepCloud:** Tailscale, with `tailscale serve --bg --https=3443 http://localhost:3001` (HTTPS, for the browser) and `tailscale serve --bg --tcp=3001 tcp://localhost:3001` (for the homelab watcher's push), so Uptime Kuma is reachable on the tailnet only. `/var/log/sandeepcloud-nginx/` for the Wazuh agent, rotated by the logrotate file above. The DB dump cron job and `ubuntu`'s crontab above. A `git clone` of the wiki into `Molecular-Zettelkasten/ec2-deployment/LLM-Wiki`, using the deploy key from the backup.
+- **SandeepCloud:** Tailscale, with no Serve routes. `/var/log/sandeepcloud-nginx/` for the Wazuh agent, rotated by the logrotate file above. The DB dump cron job and `ubuntu`'s crontab above. A `git clone` of the wiki into `Molecular-Zettelkasten/ec2-deployment/LLM-Wiki`, using the deploy key from the backup.
 - **Both, the [Beszel](https://beszel.dev/) resource agent:** [`beszel/install.sh`](beszel/README.md), run by `restore.sh`. The hub in the homelab laptop's WSL polls it over the tailnet for CPU, memory, disk and container graphs.
 - **Both:** `server/backup/install.sh <host>`, then the restic credentials and a restore.
-- **Ad-Blocker:** Tailscale, with `tailscale serve --bg --https=8443 http://localhost:8080` for the AdGuard dashboard (tailnet only), host nginx, certbot (webroot `/var/www/certbot`, renewed by `certbot.timer`), and `/etc/nginx/sites-enabled/adguard` → `../sites-available/adguard`.
+- **Ad-Blocker:** Tailscale, with `tailscale serve --bg --https=8443 http://localhost:8080` for the AdGuard dashboard and `tailscale serve --bg --https=3443 http://localhost:3001` for Uptime Kuma (both tailnet only), host nginx, certbot (webroot `/var/www/certbot`, renewed by `certbot.timer`), and `/etc/nginx/sites-enabled/adguard` → `../sites-available/adguard`.
 
 ## Nightly updates
 
