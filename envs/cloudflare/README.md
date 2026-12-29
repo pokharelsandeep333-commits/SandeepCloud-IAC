@@ -49,7 +49,7 @@ Switching back to `"ip"` replaces them again and deletes the tunnel.
 
 **Token permission:** creating the tunnel needs **`Account` · `Cloudflare Tunnel` · `Edit`** on top of the zone permissions. The `"ip"` setting doesn't.
 
-**Tunnel health alert** ([`security.tf`](security.tf)): in tunnel mode, Cloudflare emails `alert_email` whenever the tunnel changes status (Healthy, Degraded, Down, Inactive). Uptime Kuma runs on the same VM, so it can't report the VM or the laptop going away; this can. It needs **`Account` · `Notifications` · `Edit`** on the token. Test it by stopping `cloudflared-tunnel` on the VM for a minute (the sites are down meanwhile).
+**Tunnel health alert** ([`security.tf`](security.tf)): in tunnel mode, Cloudflare emails `alert_email` whenever the tunnel changes status (Healthy, Degraded, Down, Inactive). It sees the tunnel drop from Cloudflare's side, so it doesn't depend on Uptime Kuma, which runs on the Ad-Blocker. It needs **`Account` · `Notifications` · `Edit`** on the token. Test it by stopping `cloudflared-tunnel` on the VM for a minute (the sites are down meanwhile).
 
 **`enable_adblocker = false`** removes `dns.`. Do it **before** the Ad-Blocker's IP is released: a record left pointing at a released cloud IP can be taken over by whoever gets that IP next.
 

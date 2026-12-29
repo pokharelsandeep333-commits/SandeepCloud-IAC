@@ -52,9 +52,9 @@ flowchart TB
     subgraph laptop["💻 Homelab laptop"]
         subgraph vm["🗄️ SandeepCloud VM · Hyper-V · Ubuntu 24.04 · no open ports"]
             cfd["cloudflared<br/>public door: the 5 sites"]
-            ts["tailscaled<br/>private door: Tailscale SSH, Kuma :3001, Beszel :45876"]
+            ts["tailscaled<br/>private door: Tailscale SSH, Beszel :45876"]
             nginx["nginx :443<br/>origin certificate"]
-            apps["Nextcloud · MariaDB · Redis<br/>Portfolio · ShiftSentry · wiki · Uptime Kuma"]
+            apps["Nextcloud · MariaDB · Redis<br/>Portfolio · ShiftSentry · wiki"]
             wt["Watchtower<br/>every 5 min"]
             jobs["restic timers · Wazuh agent · Beszel agent"]
         end
@@ -69,6 +69,7 @@ flowchart TB
         subgraph ab["🚫 Ad-Blocker VM · Ubuntu 26.04"]
             abnginx["nginx :443<br/>DNS over HTTPS + setup page"]
             agh["AdGuard Home<br/>DNS over TLS :853"]
+            kuma["Uptime Kuma<br/>Tailscale only :3443"]
             abjobs["restic timer · Wazuh agent · Beszel agent"]
         end
     end
@@ -86,7 +87,9 @@ flowchart TB
 
     admin -.->|"ssh sandeepcloud"| tailnet
     tailnet -.-> ts
-    ts -.->|"shell · Kuma"| apps
+    ts -.->|"shell"| apps
+    kuma -.->|"checks the sites"| edge
+    jobs -.->|"pushes, via tailnet"| kuma
 
     wt -->|pull| hub
     wt -.->|recreate| apps
@@ -97,9 +100,10 @@ flowchart TB
     beszel -.->|"polls metrics :45876, via tailnet"| abjobs
 ```
 
-- **Two doors, both opened from the inside, so the VM has no open ports.** `cloudflared` is the public door: ① it dials out to Cloudflare once and keeps the connection open, ② each visitor's request comes back down that connection to nginx on `localhost:443`. `tailscaled` is the private door: Tailscale SSH and Uptime Kuma, only for devices on the tailnet.
+- **Two doors, both opened from the inside, so the VM has no open ports.** `cloudflared` is the public door: ① it dials out to Cloudflare once and keeps the connection open, ② each visitor's request comes back down that connection to nginx on `localhost:443`. `tailscaled` is the private door: Tailscale SSH, only for devices on the tailnet.
 - **Nothing serves from AWS anymore.** Both servers were torn down on 2026-10-29. The CloudTrail trail, both S3 buckets (trail logs and Terraform state) and the Wazuh reader were deleted on 2026-12-09; the account closes on 2026-12-27.
 - **The Ad-Blocker is public on purpose.** Anyone can use its encrypted DNS: over HTTPS, and over TLS on port 853 for Android. [`dns.sandeeppokharel.com.np`](https://dns.sandeeppokharel.com.np/) has the setup steps for each device. Its dashboard and SSH are on the tailnet only. It was off from 2026-10-29 to 2026-12-23, then restored from its R2 backup with `restore.sh`.
+- **Uptime Kuma runs next to the Ad-Blocker, not on the laptop it watches,** so an outage of the laptop or the home internet still sends an alert. It checks the public sites and expects regular pushes from the laptop and the backups. Tailnet only.
 - **Resource history in Beszel (since 2026-10-29, the Ad-Blocker since 2026-12-23).** The hub in WSL polls each server's agent over the tailnet; the agent sees container stats through a filtered, stats-only Docker gateway, never the Docker socket. One installer for both servers: [`server/beszel`](server/beszel/README.md).
 - **Deploys didn't change:** CI pushes to Docker Hub, and Watchtower on the server pulls every 5 minutes.
 

@@ -1,6 +1,6 @@
 # envs/azure-adblocker/
 
-The **Ad-Blocker**: AdGuard Home on one small, long-lived VM on Azure for Students. Encrypted DNS is public, and the dashboard isn't.
+The **Ad-Blocker**: AdGuard Home on one small, long-lived VM on Azure for Students, with Uptime Kuma next to it. Encrypted DNS is public, and the dashboards aren't.
 
 | Address | Goes through | Who can reach it |
 |---|---|---|
@@ -8,6 +8,7 @@ The **Ad-Blocker**: AdGuard Home on one small, long-lived VM on Azure for Studen
 | `https://dns.sandeeppokharel.com.np/`, the setup page for every kind of device | Public IP, nginx on 443 | Everyone |
 | `dns.sandeeppokharel.com.np` on 853, DNS over TLS (Android) | Public IP, AdGuard Home itself | Everyone |
 | `https://<machine>.<tailnet>.ts.net:8443`, the AdGuard dashboard | Tailscale Serve | Devices on the tailnet |
+| `https://<machine>.<tailnet>.ts.net:3443`, Uptime Kuma | Tailscale Serve | Devices on the tailnet, and SandeepCloud for its pushes |
 
 Every other path on `dns.` answers 404. nginx limits each client to 30 lookups a second, and 10 requests a second for the page. On 853, `dot-limit.service` allows each address 50 connections and 200 packets a second.
 
@@ -98,7 +99,7 @@ The setup page has the steps for Windows, iPhone, Mac, Linux and Android: <https
 - **Wazuh:** this server was registered as a new agent on 2026-12-23. Backups since then hold its identity, so a rebuild from one of them comes back as the same agent.
 - **Backups:** check that the first nightly run ends in `success`.
 - **AdGuard Home:** the restore starts the version pinned in `server/adblocker/adguardhome/docker-compose.yml`. v1 reads a 0.107 config and upgrades it by itself (done live 2026-12-23).
-- **Uptime Kuma** moves here later, as its own change, once memory looks fine for a few days.
+- **Uptime Kuma** shares this server (`server/adblocker/uptime-kuma/`). Each container has a memory limit, so one can't take the other down. If available memory stays under about 100 MB, or DNS gets slow, give Kuma its own server.
 
 ## Taking it down
 

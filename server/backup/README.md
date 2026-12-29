@@ -6,8 +6,8 @@ Encrypted, off-account backups of both servers with [restic](https://restic.net)
 
 | Server | Included (net of excludes, measured 2026-10-25) | Left out |
 |---|---|---|
-| SandeepCloud | ~1 GB: Nextcloud (config, files, custom apps), the nightly MariaDB dumps, every `.env`, the Cloudflare origin cert, Watchtower's registry login, Uptime Kuma, `~/.ssh`, the host cron jobs | Nextcloud logs and previews, the wiki clone (re-cloned with git), Redis (cache only) |
-| Ad-Blocker | ~5 MB: AdGuard config, stats and sessions, `/etc/letsencrypt`, `~/.ssh` | The query log (780 MB) and filter lists (re-downloaded) |
+| SandeepCloud | ~1 GB: Nextcloud (config, files, custom apps), the nightly MariaDB dumps, every `.env`, the Cloudflare origin cert, Watchtower's registry login, `~/.ssh`, the host cron jobs | Nextcloud logs and previews, the wiki clone (re-cloned with git), Redis (cache only) |
+| Ad-Blocker | ~10 MB: AdGuard config, stats and sessions, Uptime Kuma, `/etc/letsencrypt`, `~/.ssh` | The query log (780 MB) and filter lists (re-downloaded) |
 
 Both also keep the Wazuh agent's identity and config (`client.keys`, `ossec.conf`, `local_internal_options.conf`), so a rebuilt server comes back as the same agent.
 
@@ -77,7 +77,7 @@ The password goes in that server's `/etc/restic/homelab.env` as `RESTIC_REST_PAS
 
 ## 🔔 Alerts
 
-Set `PUSH_URL` in each `.env` to an Uptime Kuma **push monitor** (a dead man's switch). A good run pushes `up`, and a failed one pushes `down`. If no push arrives within the monitor's interval, Kuma alerts too, which catches a timer that never fired. Uptime Kuma runs on SandeepCloud, reachable on the tailnet only, so the Ad-Blocker pushes over Tailscale.
+Set `PUSH_URL` in each `.env` to an Uptime Kuma **push monitor** (a dead man's switch). A good run pushes `up`, and a failed one pushes `down`. If no push arrives within the monitor's interval, Kuma alerts too, which catches a timer that never fired. Uptime Kuma runs on the Ad-Blocker, reachable on the tailnet only. SandeepCloud pushes over Tailscale, which needs a rule in the access policy (`sandeepcloud` to `adblocker`, tcp 3443). The Ad-Blocker pushes to `127.0.0.1:3001`; if that whole server is gone, nothing alerts.
 
 A run fails, and alerts, when:
 - a pre-backup check fails;

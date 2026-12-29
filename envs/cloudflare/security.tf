@@ -12,10 +12,10 @@ resource "cloudflare_leaked_credential_check" "zone" {
   enabled = true
 }
 
-# Email when the tunnel changes health (Healthy, Degraded, Down, Inactive). Uptime Kuma
-# runs on the same VM it watches, so it can't report the VM, the laptop or its network
-# going away; Cloudflare sees the tunnel drop from its side. No new_status filter: the
-# API doesn't document its values, and an email on recovery is useful too.
+# Email when the tunnel changes health (Healthy, Degraded, Down, Inactive). A second check
+# next to Uptime Kuma (on the Ad-Blocker): Cloudflare sees the tunnel drop from its side.
+# No new_status filter: the API doesn't document its values, and an email on recovery is
+# useful too.
 # Free with every Zero Trust plan. Token permission: Account · Notifications · Edit.
 resource "cloudflare_notification_policy" "tunnel_health" {
   count = var.sandeepcloud_origin == "tunnel" ? 1 : 0
