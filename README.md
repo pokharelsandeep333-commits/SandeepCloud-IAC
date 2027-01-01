@@ -73,7 +73,7 @@ flowchart TB
         end
     end
 
-    subgraph aws["☁️ AWS · EC2 server in Terraform · noon to 10 PM"]
+    subgraph aws["☁️ AWS · EC2 server in Terraform · 10 hours a day"]
         wazuh["🛰️ Wazuh<br/>manager · indexer · dashboard<br/>nothing open to the internet"]
     end
 

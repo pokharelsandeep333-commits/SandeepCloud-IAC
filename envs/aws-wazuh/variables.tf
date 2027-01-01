@@ -36,7 +36,7 @@ variable "ssh_public_key" {
 }
 
 variable "run_hours" {
-  description = "Hours (0-23, South Dakota time) to start and stop the server every day, like { start = 12, stop = 22 }. null keeps it on day and night."
+  description = "Hours (0-23, South Dakota time) to start and stop the server every day, like { start = 8, stop = 18 }. null keeps it on day and night."
   type = object({
     start = number
     stop  = number

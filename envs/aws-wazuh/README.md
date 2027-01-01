@@ -110,10 +110,10 @@ Pause the "Wazuh" monitor in Uptime Kuma first, and resume it at the end.
 
 ## 5. Running hours
 
-On since 2027-01-01, noon to 10 PM. In `terraform.tfvars`:
+On since 2027-01-01. The real hours are only in `terraform.tfvars`, which git ignores: they show when nobody is watching. An example:
 
 ```hcl
-run_hours = { start = 12, stop = 22 } # South Dakota time
+run_hours = { start = 8, stop = 18 } # example, South Dakota time
 ```
 
 **Expected** the first time: `5 to add, 0 to change, 0 to destroy`. Set a maintenance window in Uptime Kuma for the hours it's off. Remove the line to go back to day and night. Nothing is watched while the server is off, and agents only hold on to a limited number of events.
