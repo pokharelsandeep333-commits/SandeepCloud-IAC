@@ -5,3 +5,14 @@
 /var/lib/docker/volumes/wazuh_logs/_data/alerts/**/*.log
 /var/lib/docker/volumes/wazuh_logs/_data/alerts/**/*.log.gz
 /var/lib/docker/volumes/wazuh_logs/_data/alerts/**/*.log.sum
+
+# Hermes: the logins (typed again with hermes-signin), and what install.sh downloads again
+/home/hermes/.hermes/.env
+/home/hermes/.hermes/auth.json
+/home/hermes/.hermes/webapp/session-token
+/home/hermes/.hermes/hermes-agent
+/home/hermes/.hermes/tools
+/home/hermes/.hermes/installs
+/home/hermes/.hermes/cache
+/home/hermes/.hermes/logs
+/home/hermes/.hermes/.disk_reserve
