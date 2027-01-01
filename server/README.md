@@ -67,7 +67,7 @@ Kuma status page `homepage` is stored in the backed-up Kuma data directory. It i
 
 ## Nightly updates
 
-Both servers update themselves with Ubuntu's `unattended-upgrades` (times are US Central):
+All three servers update themselves with Ubuntu's `unattended-upgrades`. SandeepCloud and the Ad-Blocker do it at night (times are US Central):
 
 | Time | What |
 | --- | --- |
@@ -75,6 +75,8 @@ Both servers update themselves with Ubuntu's `unattended-upgrades` (times are US
 | 04:00 | Install Ubuntu's security and normal updates, plus cloudflared on SandeepCloud (`apt-daily-upgrade.timer`) |
 | 04:30 / 04:50 | Restart SandeepCloud / the Ad-Blocker, only if an update asks for it. The setting is in UTC (10:30 / 10:50), so an hour later in summer |
 
-- **Updated by hand:** Tailscale, the Wazuh agent and the pinned container images (Dependabot PRs).
+**The Wazuh server** doesn't run day and night, so it goes by its own start: lists after 45 minutes, install after an hour, when Wazuh has loaded. A new kernel takes effect at its next daily start. Restarting these two timers later than that runs the updates right away.
+
+- **Updated by hand:** Tailscale, the Wazuh agent, the pinned container images (Dependabot PRs, one per server) and [Hermes](hermes/README.md) on the Wazuh server (`hermes update`, then the pin in `hermes/install.sh`).
 - **Check:** `sudo unattended-upgrade --dry-run --debug`, `systemctl list-timers 'apt-daily*'`, and `/var/log/unattended-upgrades/`.
-- **Undo:** delete `/etc/apt/apt.conf.d/52nightly-updates` and both `apt-daily*.timer.d` folders, put the old restart time back (04:30 UTC on SandeepCloud, 09:30 UTC on the Ad-Blocker), then `systemctl daemon-reload` and restart both timers.
+- **Undo:** delete `/etc/apt/apt.conf.d/52nightly-updates` and both `apt-daily*.timer.d` folders, put the old restart time back (04:30 UTC on SandeepCloud, 09:30 UTC on the Ad-Blocker; the Wazuh server had none), then `systemctl daemon-reload` and restart both timers.

@@ -5,8 +5,8 @@
 #
 # - cooldown 7 days: a release has to be a week old before it's suggested (the
 #   same "at least a week old" rule the hand-made pins followed).
-# - Minor and patch updates are grouped into one PR per ecosystem; major
-#   updates come as separate PRs.
+# - Minor and patch updates are grouped: one PR per ecosystem, and for Docker one
+#   per server, so a merge means one deploy. Major updates come as separate PRs.
 # - archive/aws/ is frozen and not watched.
 #
 # Before merging:
@@ -77,8 +77,22 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(docker)"
+    # One PR per server. A dependency joins the first group it matches, so the
+    # catch-all for SandeepCloud stays last. A new image on another server needs
+    # its name in that server's group.
     groups:
-      docker-minor-patch:
+      # No update-types: the three images always move together, a rebuilt image
+      # (new digest, same version) included. Majors are ignored below.
+      wazuh:
+        patterns: ["wazuh/*"]
+      adblocker:
+        patterns: ["adguard/*", "louislam/*"]
+        update-types: ["minor", "patch"]
+      homelab:
+        patterns: ["restic/*"]
+        update-types: ["minor", "patch"]
+      sandeepcloud:
+        patterns: ["*"]
         update-types: ["minor", "patch"]
     ignore:
       # Own images float on latest/stable tags and are updated by Watchtower.
