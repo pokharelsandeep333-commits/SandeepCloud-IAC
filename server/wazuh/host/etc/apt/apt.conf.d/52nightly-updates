@@ -1,6 +1,6 @@
-// Nightly updates at 04:00 Central (see the apt-daily timer drop-ins in /etc/systemd/system).
+// Daily updates, an hour after a start (see the apt-daily timer drop-ins in /etc/systemd/system).
 // "always": run at every timer start. With "1", an apt update by hand earlier the same day
-// makes the nightly refresh skip.
+// makes the daily refresh skip.
 APT::Periodic::Update-Package-Lists "always";
 APT::Periodic::Unattended-Upgrade "always";
 

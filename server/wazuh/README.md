@@ -15,7 +15,7 @@ Wazuh 4.14.12 on its own server: the official single-node Docker stack, with new
 | `start.sh` | from `setup.sh` and `restore.sh` | Starts Wazuh, waits until it works, publishes the dashboard, turns on the health check |
 | `health.sh`, `wazuh-health.*` | `/usr/local/sbin/wazuh-health`, systemd | Every 5 minutes: containers, all 11 daemons, alerts reaching the indexer, expected agents, dashboard, disk. Tells Uptime Kuma |
 | `wazuh-compose` | `/usr/local/sbin/wazuh-compose` | `docker compose` with the right files |
-| `host/etc/` | `/etc` | sshd and journald settings, nightly updates, and the memory setting the indexer needs |
+| `host/etc/` | `/etc` | sshd and journald settings, [daily updates](../README.md#nightly-updates), and the memory setting the indexer needs |
 
 ## 🔒 Secrets
 
