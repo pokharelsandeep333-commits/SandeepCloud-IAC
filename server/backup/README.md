@@ -8,7 +8,7 @@ Encrypted, off-account backups of both servers with [restic](https://restic.net)
 |---|---|---|
 | SandeepCloud | ~1 GB: Nextcloud (config, files, custom apps), the nightly MariaDB dumps, every `.env`, the Cloudflare origin cert, Watchtower's registry login, `~/.ssh`, the host cron jobs | Nextcloud logs and previews, the wiki clone (re-cloned with git), Redis (cache only) |
 | Ad-Blocker | ~10 MB: AdGuard config, stats and sessions, Uptime Kuma, `/etc/letsencrypt`, `~/.ssh` | The query log (780 MB) and filter lists (re-downloaded) |
-| Wazuh | Its passwords, certificates and config (`/opt/wazuh`), agent keys, rules, the API's users, every alert as JSON | The indexer's database, the vulnerability feed (about 15 GB, re-downloaded), the plain-text copy of each alert |
+| Wazuh | Its passwords, certificates and config (`/opt/wazuh`), agent keys, rules, the API's users, every alert as JSON, Hermes (settings, memory, chats, skills, jobs) | Hermes's logins and programs, the indexer's database, the vulnerability feed (about 15 GB, re-downloaded), the plain-text copy of each alert |
 
 All of them also keep the Wazuh agent's identity and config (`client.keys`, `ossec.conf`, `local_internal_options.conf`), so a rebuilt server comes back as the same agent.
 
