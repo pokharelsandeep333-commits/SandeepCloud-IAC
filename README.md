@@ -18,14 +18,14 @@
 ---
 
 > [!NOTE]
-> **Moved 2026-10-28:** SandeepCloud now runs on a Hyper-V VM on the homelab laptop, behind a Cloudflare Tunnel ([`server/homelab/hyperv`](server/homelab/hyperv/), `sandeepcloud_origin = "tunnel"`), and **stays there** (decided 2026-12-07). **Both AWS servers were torn down on 2026-10-29**, and the AWS Terraform was **archived on 2026-12-09** in [`archive/aws/`](archive/aws/README.md) after its state bucket was deleted. The Ad-Blocker has been live again since 2026-12-23, on Azure ([`envs/azure-adblocker`](envs/azure-adblocker/README.md)). AWS details here describe the stack before the teardown.
+> **Moved 2026-10-28:** SandeepCloud now runs on a Hyper-V VM on the homelab laptop, behind a Cloudflare Tunnel ([`server/homelab/hyperv`](server/homelab/hyperv/), `sandeepcloud_origin = "tunnel"`), and **stays there** (decided 2026-12-07). **Both AWS servers were torn down on 2026-10-29**, and the AWS Terraform was **archived on 2026-12-09** in [`archive/aws/`](archive/aws/README.md) after its state bucket was deleted. The Ad-Blocker has been live again since 2026-12-23, on Azure ([`envs/azure-adblocker`](envs/azure-adblocker/README.md)), and a Wazuh server runs on AWS since 2027-01-01, in a new account ([`envs/aws-wazuh`](envs/aws-wazuh/README.md)). Other AWS details here describe the stack before the teardown.
 
 ## ✨ At a glance
 
 | | |
 |---|---|
 | 🎯 **Goal** | If the stack ever has to move, rebuild it from code in **about an hour**, not a weekend |
-| 📦 **Managed** | The Cloudflare zone: its DNS records, the tunnel, Access, alerts and the Email Routing rules, and the Ad-Blocker's VM on Azure. Both keep their state in R2. Before: 58 live AWS resources while both EC2 servers ran (Elastic IPs, security groups, CloudTrail and its bucket, EBS snapshot policy, budget, alarms), archived 2026-12-09 |
+| 📦 **Managed** | The Cloudflare zone: its DNS records, the tunnel, Access, alerts and the Email Routing rules, the Ad-Blocker's VM on Azure, and the Wazuh server on AWS. All three keep their state in R2. Before: 58 live AWS resources while both EC2 servers ran (Elastic IPs, security groups, CloudTrail and its bucket, EBS snapshot policy, budget, alarms), archived 2026-12-09 |
 | 🔁 **Adopted, not rebuilt** | The AWS stack and the Cloudflare zone were brought in with `import` blocks until `terraform plan` said **`No changes.`**, and the AWS code was then refactored into a module with `moved` blocks, still `No changes.` |
 | 🧩 **Modular** | One `cloudflare-zone` module, where moving a server is one variable. The archived AWS code has a `web-host` module, called once per server, each with its own on/off switch |
 | 🛡️ **Scanned** | `fmt` · `validate` · TFLint · Checkov · Trivy · gitleaks on every PR, with findings in GitHub code scanning. **Zero open findings**: every one was fixed or accepted in code with a reason |
@@ -33,7 +33,7 @@
 
 ## 🗺️ Architecture
 
-### Now: SandeepCloud on the homelab behind a Cloudflare Tunnel, the Ad-Blocker on Azure
+### Now: SandeepCloud on the homelab behind a Cloudflare Tunnel, the Ad-Blocker on Azure, Wazuh on AWS
 
 ```mermaid
 flowchart TB
@@ -44,7 +44,7 @@ flowchart TB
 
     subgraph cf["☁️ Cloudflare · zone in Terraform"]
         edge["Edge: proxy + DNS<br/>apex · www · drive · wiki · sentry"]
-        r2[("🪣 R2<br/>restic backups (SandeepCloud + Ad-Blocker)<br/>+ Terraform state")]
+        r2[("🪣 R2<br/>restic backups (SandeepCloud, Ad-Blocker, Wazuh)<br/>+ Terraform state")]
     end
 
     tailnet{{"🔒 Tailscale tailnet<br/>WireGuard + access policy"}}
@@ -59,7 +59,6 @@ flowchart TB
             jobs["restic timers · Wazuh agent · Beszel agent"]
         end
         subgraph wsl["WSL · Docker"]
-            wazuh["🛰️ Wazuh manager"]
             beszel["📊 Beszel hub<br/>localhost:8090"]
             rest[("rest-server<br/>append-only")]
         end
@@ -74,11 +73,18 @@ flowchart TB
         end
     end
 
+    subgraph aws["☁️ AWS · EC2 server in Terraform · noon to 10 PM"]
+        wazuh["🛰️ Wazuh<br/>manager · indexer · dashboard<br/>nothing open to the internet"]
+    end
+
     devices -->|HTTPS| abnginx --> agh
     devices -->|TLS| agh
     abjobs -->|nightly| r2
     abjobs -->|"alerts :1514, via tailnet"| wazuh
     tailnet -.->|"SSH · dashboard"| ab
+    tailnet -.->|"SSH · dashboard"| wazuh
+    wazuh -->|daily| r2
+    wazuh -.->|"pushes, via tailnet"| kuma
 
     user -->|HTTPS| edge
     cfd ==>|"① VM dials out once, stays open"| edge
@@ -101,7 +107,8 @@ flowchart TB
 ```
 
 - **Two doors, both opened from the inside, so the VM has no open ports.** `cloudflared` is the public door: ① it dials out to Cloudflare once and keeps the connection open, ② each visitor's request comes back down that connection to nginx on `localhost:443`. `tailscaled` is the private door: Tailscale SSH, only for devices on the tailnet.
-- **Nothing serves from AWS anymore.** Both servers were torn down on 2026-10-29. The CloudTrail trail, both S3 buckets (trail logs and Terraform state) and the Wazuh reader were deleted on 2026-12-09; the account closes on 2026-12-27.
+- **Wazuh has its own server on AWS since 2027-01-01,** in a new account. Nothing is open to the internet: the agents, the dashboard and SSH all come in over the tailnet. It runs 10 hours a day to save credits ([`envs/aws-wazuh`](envs/aws-wazuh/README.md)).
+- **The old AWS stack is gone.** Both servers were torn down on 2026-10-29. The CloudTrail trail, both S3 buckets (trail logs and Terraform state) and the Wazuh reader were deleted on 2026-12-09; the account closed on 2026-12-27.
 - **The Ad-Blocker is public on purpose.** Anyone can use its encrypted DNS: over HTTPS, and over TLS on port 853 for Android. [`dns.sandeeppokharel.com.np`](https://dns.sandeeppokharel.com.np/) has the setup steps for each device. Its dashboard and SSH are on the tailnet only. It was off from 2026-10-29 to 2026-12-23, then restored from its R2 backup with `restore.sh`.
 - **Uptime Kuma runs next to the Ad-Blocker, not on the laptop it watches,** so an outage of the laptop or the home internet still sends an alert. It checks the public sites and expects regular pushes from the laptop and the backups. Tailnet only.
 - **Resource history in Beszel (since 2026-10-29, the Ad-Blocker since 2026-12-23).** The hub in WSL polls each server's agent over the tailnet; the agent sees container stats through a filtered, stats-only Docker gateway, never the Docker socket. One installer for both servers: [`server/beszel`](server/beszel/README.md).
