@@ -79,8 +79,8 @@ The first hour is busy: Wazuh loads its vulnerability feed. Watch the disk once:
 ## 3. Backups
 
 ```bash
-sudo nano /etc/restic/r2.env                 # the bucket, the token, and the "Wazuh backup" push URL
-sudo install -m 0600 /dev/null /etc/restic/password && sudo nano /etc/restic/password
+sudo nano /etc/restic/r2.env                 # only the RESTIC_REPOSITORY line: account ID, bucket, wazuh
+sudo /home/ubuntu/SandeepCloud-IAC/server/backup/set-keys.sh   # asks for the keys, without showing them
 sudo restic-target r2 init
 sudo systemctl start restic-backup@r2.service
 journalctl -u restic-backup@r2 -e            # read it to the end
@@ -95,7 +95,7 @@ The repository path in `r2.env` ends in `/wazuh`. The timer fires at 06:15 UTC. 
 2. In `terraform.tfvars`, set `termination_protection = false`, plan and apply. **Expected:** `1 to change`.
 3. `terraform plan "-replace=aws_instance.wazuh" -out tfplan`. **Expected:** `1 to add, 0 to change, 1 to destroy`, and the one is the server. Apply.
 4. Delete the old `wazuh` machine in Tailscale, and make a new auth key.
-5. Log in with the new `first_login`, wait for cloud-init, fill in `r2.env` and `password` as above, then:
+5. Log in with the new `first_login`, wait for cloud-init, fill in the backup keys as above, then:
    ```bash
    sudo /home/ubuntu/SandeepCloud-IAC/server/provision/restore.sh wazuh
    ```

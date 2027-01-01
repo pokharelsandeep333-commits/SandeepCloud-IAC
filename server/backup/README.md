@@ -8,11 +8,11 @@ Encrypted, off-account backups of both servers with [restic](https://restic.net)
 |---|---|---|
 | SandeepCloud | ~1 GB: Nextcloud (config, files, custom apps), the nightly MariaDB dumps, every `.env`, the Cloudflare origin cert, Watchtower's registry login, `~/.ssh`, the host cron jobs | Nextcloud logs and previews, the wiki clone (re-cloned with git), Redis (cache only) |
 | Ad-Blocker | ~10 MB: AdGuard config, stats and sessions, Uptime Kuma, `/etc/letsencrypt`, `~/.ssh` | The query log (780 MB) and filter lists (re-downloaded) |
-| Wazuh | Its passwords, certificates and config (`/opt/wazuh`), agent keys, rules, the API's users, every alert as files | The indexer's database, the vulnerability feed (about 15 GB, re-downloaded) |
+| Wazuh | Its passwords, certificates and config (`/opt/wazuh`), agent keys, rules, the API's users, every alert as JSON | The indexer's database, the vulnerability feed (about 15 GB, re-downloaded), the plain-text copy of each alert |
 
 All of them also keep the Wazuh agent's identity and config (`client.keys`, `ossec.conf`, `local_internal_options.conf`), so a rebuilt server comes back as the same agent.
 
-The full lists are [`sandeepcloud.include`](sandeepcloud.include), [`sandeepcloud.exclude`](sandeepcloud.exclude), [`adblocker.include`](adblocker.include) and [`wazuh.include`](wazuh.include). The Wazuh server has its own R2 bucket, token and restic password, and no homelab copy.
+The full lists are [`sandeepcloud.include`](sandeepcloud.include), [`sandeepcloud.exclude`](sandeepcloud.exclude), [`adblocker.include`](adblocker.include), [`wazuh.include`](wazuh.include) and [`wazuh.exclude`](wazuh.exclude). The Wazuh server has its own R2 bucket, token and restic password, and no homelab copy.
 
 MariaDB goes in as a logical dump, not live data files. The dump already exists: `nextcloud-db-dump.sh` runs at 05:30 UTC and keeps 7 days in `/var/backups/nextcloud` (copied in [`../sandeepcloud/`](../sandeepcloud/)). The backup runs at 06:15 UTC, and a pre-backup check stops it unless the expected dump (today's from 06:00 UTC, yesterday's before that) is there, was written that day, is not future-dated, passes `gzip -t`, and is a finished `mariadb-dump` of that day that includes Nextcloud's `oc_filecache` and `oc_users` tables. An empty, stale, truncated or renamed old dump fails the run, and the run pushes `down` to Uptime Kuma.
 
@@ -25,6 +25,7 @@ MariaDB goes in as a logical dump, not live data files. The dump already exists:
 | `restic-target.sh` | `/usr/local/sbin/restic-target` | Any restic command with a target's credentials loaded: `restic-target r2 snapshots` |
 | `test-db-import.sh` | not installed: run from the repo clone | Proves a dump restores: imports it into a throwaway MariaDB (no network, 512 MB, removed after) and compares tables, row counts, schema version and key checksums with live. Prints no row contents |
 | `hooks/sandeepcloud/10-check-db-dump` | `/etc/restic/pre-backup.d/` | Fails the run unless the expected DB dump is present, current and complete |
+| `set-keys.sh` | run from the repo clone | Asks for the R2 token, restic password and push URL without showing them |
 | `hooks/wazuh/10-check-wazuh` | `/etc/restic/pre-backup.d/` | Fails the run if the manager's files are missing or no alert was written for 2 days |
 | `restic-backup@.service` | `/etc/systemd/system/` | The run itself, as `restic-backup@r2` or `restic-backup@homelab` |
 | `restic-backup-r2.timer` | `/etc/systemd/system/` | Daily, 06:15 UTC |

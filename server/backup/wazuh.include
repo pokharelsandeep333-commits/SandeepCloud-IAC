@@ -9,7 +9,7 @@
 /var/lib/docker/volumes/wazuh_etc/_data
 /var/lib/docker/volumes/wazuh_api/_data
 
-# Every alert since the start, as JSON and text, one folder per month
+# Every alert since the start, as JSON, one folder per month (wazuh.exclude drops the text copies)
 /var/lib/docker/volumes/wazuh_logs/_data/alerts
 
 # The server's own Wazuh agent: its identity and config

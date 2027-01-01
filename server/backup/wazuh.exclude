@@ -1,0 +1,7 @@
+# Left out of the Wazuh backup (restic --exclude-file): copies of what is already in it.
+
+# Wazuh writes every alert twice, as JSON and as plain text. The JSON has everything and can be
+# fed back in; the text copy was two thirds of the alert files (measured on the homelab, 2027-01-01)
+/var/lib/docker/volumes/wazuh_logs/_data/alerts/**/*.log
+/var/lib/docker/volumes/wazuh_logs/_data/alerts/**/*.log.gz
+/var/lib/docker/volumes/wazuh_logs/_data/alerts/**/*.log.sum
