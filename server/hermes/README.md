@@ -56,4 +56,4 @@ sudo hermes-signin                        # change the bot, the password or the 
 - **Stop it:** `sudo systemctl disable --now hermes-gateway`.
 - **Take its sudo away:** `sudo rm /etc/sudoers.d/hermes`. The alert job needs sudo too, so it stops working.
 - **Change the voice:** `sudo -iu hermes hermes config set tts.piper.voice <name>`, then `sudo systemctl restart hermes-gateway`. Hermes can't restart its own gateway.
-- **Backup:** settings, memory, chats, skills and jobs go to R2 every day with this server's backup. The logins aren't: type them again with `hermes-signin`.
+- **Backup:** settings, memory, skills and jobs go to R2 every day with this server's backup. The chats are left out on purpose. The logins are too: type them again with `hermes-signin`.

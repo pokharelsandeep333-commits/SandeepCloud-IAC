@@ -12,7 +12,7 @@
 # Every alert since the start, as JSON, one folder per month (wazuh.exclude drops the text copies)
 /var/lib/docker/volumes/wazuh_logs/_data/alerts
 
-# Hermes: settings, memory, skills, jobs and chats (wazuh.exclude drops its logins and programs)
+# Hermes: settings, memory, skills and jobs (wazuh.exclude drops its chats, logins and programs)
 /home/hermes/.hermes
 /home/hermes/soc
 
