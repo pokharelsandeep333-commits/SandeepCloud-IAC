@@ -153,6 +153,23 @@ tailscale ip -4
 if [ "$from" = homelab ]; then
   pin_snapshot
 fi
+# Backups and the wiki sync report to Uptime Kuma by the Ad-Blocker's Tailscale name. Only Tailscale's
+# DNS knows that name, and this server doesn't use it (--accept-dns=false), so /etc/hosts has it
+if [ "$host" = sandeepcloud ] && [ "$drill" = no ]; then
+  kuma="$(tailscale status --json | python3 -c '
+import json, sys
+for p in (json.load(sys.stdin).get("Peer") or {}).values():
+    name = p["DNSName"].rstrip(".")
+    if name.split(".")[0] == "adblocker":
+        print(next(ip for ip in p["TailscaleIPs"] if ":" not in ip), name)
+')"
+  if [ -n "$kuma" ]; then
+    sed -i '/# uptime-kuma$/d' /etc/hosts
+    echo "$kuma # uptime-kuma" >>/etc/hosts
+  else
+    echo "the Ad-Blocker isn't on the tailnet: add its address and name to /etc/hosts later, or Uptime Kuma hears nothing" >&2
+  fi
+fi
 
 # --- Files: everything but Docker volumes now; SandeepCloud's Nextcloud volume after compose create
 step "Restore files"
