@@ -32,8 +32,8 @@ The **Wazuh server**: manager, indexer and dashboard on one EC2 server. Nothing 
 
 ## Before the first build
 
-1. **Tailscale policy:** `tag:wazuh` has to exist, or the auth key can't be made.
-2. **A Tailscale auth key:** one-off, tagged `tag:wazuh`.
+1. **Tailscale policy:** `tag:aws` has to exist, or the auth key can't be made.
+2. **A Tailscale auth key:** one-off, tagged `tag:aws`.
 3. **R2:** a new bucket for these backups, and a token for that bucket only (Object Read & Write). A new restic password, kept in Bitwarden.
 4. **Uptime Kuma:** two push monitors. "Wazuh" (the check runs every 5 minutes, so an interval of 15 minutes) and "Wazuh backup" (26 hours).
 5. **AWS budget:** the hand-made `monthly-cost` budget is at $90 since 2027-01-01. It counts cost before credits, so a low one goes off in the first week.

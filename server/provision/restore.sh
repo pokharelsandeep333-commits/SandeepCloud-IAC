@@ -25,7 +25,7 @@
 #   /etc/restic/r2.env      the R2 repository URL and the bucket-scoped token
 #                           (with --from homelab: /etc/restic/homelab.env instead)
 #   /etc/restic/password    the restic password
-# It then asks for one more key: a Tailscale auth key (one-off, tagged tag:server, tag:wazuh for
+# It then asks for one more key: a Tailscale auth key (one-off, tagged tag:server, tag:aws for
 # the Wazuh server, or tag:drill for a drill). The key reaches tailscale through a file in /run that is deleted right after,
 # never on a command line.
 #
@@ -142,7 +142,7 @@ else
   ts_name="$host"
   ts_tag=tag:server
   if [ "$host" = wazuh ]; then
-    ts_tag=tag:wazuh # agents may reach it, and it may reach almost nothing
+    ts_tag=tag:aws # agents may reach it, and it may reach almost nothing
   fi
   if [ "$drill" = yes ]; then
     ts_name="$host-drill"
