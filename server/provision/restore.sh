@@ -448,8 +448,6 @@ step "Beszel agent"
 beszel_ok=yes
 if [ "$drill" = yes ]; then
   echo "drill: left off (the hub watches the live server)"
-elif [ "$host" = wazuh ]; then
-  echo "not on this server"
 else
   bash "$repo/server/beszel/install.sh" || beszel_ok=no
 fi
@@ -521,7 +519,12 @@ Restore of wazuh done. Left by hand (envs/aws-wazuh/README.md):
     old node's IPv4 address (Machines, then Edit machine IPv4). The agents connect to that address.
   - Check that every agent is Active: sudo docker exec wazuh-manager /var/ossec/bin/agent_control -l
   - The dashboard starts empty. Older alerts are back as files, in the wazuh_logs volume.
+  - Beszel: after changing the IPv4 address, run $repo/server/beszel/install.sh again. Its agent
+    listens on the address it found when it started.
 EOF
+  if [ "$beszel_ok" = no ]; then
+    echo "  - The Beszel agent didn't install. Try again: sudo bash $repo/server/beszel/install.sh"
+  fi
   if [ "$wazuh_ok" = no ]; then
     echo "  - Wazuh isn't healthy yet. Look at it, then run: sudo bash $repo/server/wazuh/start.sh" >&2
     exit 1
