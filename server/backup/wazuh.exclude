@@ -16,3 +16,19 @@
 /home/hermes/.hermes/cache
 /home/hermes/.hermes/logs
 /home/hermes/.hermes/.disk_reserve
+
+# Hermes: the chats, the owner's choice. The database with its side files, the session list, typed
+# prompts, the alert job's answers, sent messages and voice files. Hermes's own copies too: the zips it
+# makes before an update hold the whole database
+/home/hermes/.hermes/state.db*
+/home/hermes/.hermes/state-snapshots
+/home/hermes/.hermes/backups/*.zip
+/home/hermes/.hermes/response_store.db*
+/home/hermes/.hermes/sessions
+/home/hermes/.hermes/.hermes_history
+/home/hermes/.hermes/pending_messages
+/home/hermes/.hermes/state/rich_sent_index.json
+/home/hermes/.hermes/cron/output
+/home/hermes/.hermes/cron/deliveries.db*
+/home/hermes/.hermes/audio_cache
+/home/hermes/.hermes/image_cache

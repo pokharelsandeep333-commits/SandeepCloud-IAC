@@ -521,8 +521,8 @@ Restore of wazuh done. Left by hand (envs/aws-wazuh/README.md):
   - The dashboard starts empty. Older alerts are back as files, in the wazuh_logs volume.
   - Beszel: after changing the IPv4 address, run $repo/server/beszel/install.sh again. Its agent
     listens on the address it found when it started.
-  - Hermes: sudo bash $repo/server/hermes/install.sh, then sudo hermes-signin. Its memory, chats and
-    jobs are back, its logins aren't.
+  - Hermes: sudo bash $repo/server/hermes/install.sh, then sudo hermes-signin. Its memory and jobs
+    are back, its chats and logins aren't.
 EOF
   if [ "$beszel_ok" = no ]; then
     echo "  - The Beszel agent didn't install. Try again: sudo bash $repo/server/beszel/install.sh"
