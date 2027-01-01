@@ -72,25 +72,13 @@ if [ ! -s "$home/.hermes/auth.json" ] || again "A model sign-in"; then
 fi
 
 echo
-echo "== 4. Jobs"
+echo "== 4. Alert job"
 jobs="$(as_hermes "$hermes" cron list --all 2>/dev/null || as_hermes "$hermes" cron list)"
 if grep -q wazuh-new-alerts <<<"$jobs"; then
   echo "wazuh-new-alerts is there"
 else
   as_hermes "$hermes" cron create "every 5m" "$(cat "$share/new-alerts.txt")" \
     --name wazuh-new-alerts --script wazuh-new.sh --deliver telegram --no-wrap-response
-fi
-if grep -q wazuh-daily-summary <<<"$jobs"; then
-  echo "wazuh-daily-summary is there"
-else
-  while :; do
-    read -rp "Daily summary at (HH:MM, South Dakota time, while the server runs; Enter for none): " at
-    [[ -z "$at" || "$at" =~ ^([01]?[0-9]|2[0-3]):[0-5][0-9]$ ]] && break
-  done
-  if [ -n "$at" ]; then
-    as_hermes "$hermes" cron create "$((10#${at#*:})) $((10#${at%:*})) * * *" "$(cat "$share/daily-summary.txt")" \
-      --name wazuh-daily-summary --script wazuh-summary.sh --deliver telegram --no-wrap-response
-  fi
 fi
 
 echo

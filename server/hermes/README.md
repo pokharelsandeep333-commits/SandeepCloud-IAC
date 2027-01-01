@@ -9,14 +9,14 @@ It's a script and not Terraform: Terraform builds the machine here, and the live
 | File | On the server | Does |
 |---|---|---|
 | `install.sh` | by hand, once | The `hermes` user, Hermes at a pinned commit, its settings and its boot service |
-| `signin.sh` | `/usr/local/sbin/hermes-signin` | Asks for the Telegram bot, the web app password and the AI model, then makes the jobs and publishes the web app on the tailnet |
+| `signin.sh` | `/usr/local/sbin/hermes-signin` | Asks for the Telegram bot, the web app password and the AI model, then makes the alert job and publishes the web app on the tailnet |
 | `wazuh-alerts.py` | `/usr/local/sbin/hermes-wazuh-alerts` | Collects new alerts of level 7 and up, and the day's counts |
-| `prompts/` | `/usr/local/share/hermes-wazuh` | What the two jobs ask the model |
+| `prompts/` | `/usr/local/share/hermes-wazuh` | What the alert job asks the model |
 | `agent-rules.md` | `/home/hermes/soc/AGENTS.md` | Hermes's own rules and where things are |
 
 ## 🔔 How an alert gets to the phone
 
-Every 5 minutes the reader looks at Wazuh's alert file. With nothing new, the model isn't called. Otherwise the alerts go to the model, grouped by rule and agent, and its answer goes to Telegram. The same rule on the same agent comes once an hour, except level 12 and up. Discord still gets level 10 and up straight from Wazuh, so a mistake by the model can't hide those.
+Every 5 minutes the reader looks at Wazuh's alert file. With nothing new, the model isn't called. Otherwise the alerts go to the model, grouped by rule and agent. It writes to Telegram only when something needs the owner, and stays silent about blocked scans, benchmark results and updates. The same rule on the same agent comes once an hour, except level 12 and up. Discord still gets level 10 and up straight from Wazuh, so a mistake by the model can't hide those. There is no daily summary.
 
 ## 🔒 Full sudo, on purpose
 
@@ -24,7 +24,7 @@ Hermes may run anything as root. Alerts hold text that attackers write, and a mo
 
 - The job that reads the alerts has **no tools that touch the server**. It can only write a message.
 - Telegram answers one user ID. The web app is on the tailnet only and asks for a login.
-- Commands on Hermes's danger list wait for a yes in the chat (`approvals.mode: manual`). That list is a safety net, not a wall: a plain `sudo` command isn't on it.
+- Commands on Hermes's danger list go to a model that approves, refuses or asks in the chat (`approvals.mode: smart`, the owner's choice; `manual` always asks). That list is a safety net, not a wall: a plain `sudo` command isn't on it.
 - The tailnet policy lets this server reach almost nothing else, so a takeover stays here.
 
 ## 🛠️ Everyday
@@ -33,11 +33,11 @@ Hermes may run anything as root. Alerts hold text that attackers write, and a mo
 sudo -iu hermes                           # become Hermes's user; `hermes` opens a chat
 sudo systemctl status hermes-gateway
 sudo journalctl -u hermes-gateway -n 50
-sudo -iu hermes hermes cron list          # the jobs
+sudo -iu hermes hermes cron list          # the alert job
 sudo -iu hermes hermes update             # a newer release
 sudo hermes-signin                        # change the bot, the password or the model
 ```
 
 - **Stop it:** `sudo systemctl disable --now hermes-gateway`.
-- **Take its sudo away:** `sudo rm /etc/sudoers.d/hermes`. The alert jobs need sudo too, so they stop working.
+- **Take its sudo away:** `sudo rm /etc/sudoers.d/hermes`. The alert job needs sudo too, so it stops working.
 - **Backup:** memory, chats, skills and jobs are in this server's backup. The logins aren't: type them again with `hermes-signin`.

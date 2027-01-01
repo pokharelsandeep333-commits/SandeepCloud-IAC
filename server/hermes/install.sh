@@ -4,7 +4,7 @@
 # Then sign in (Telegram, web app password, model): sudo hermes-signin
 #
 # What it changes: the user "hermes" with full sudo, Hermes in /home/hermes/.hermes, a boot service
-# (hermes-gateway), and the alert reader and its jobs' scripts. It opens no port. Safe to run again.
+# (hermes-gateway), and the alert reader and its job's script. It opens no port. Safe to run again.
 #
 # Full sudo is a deliberate choice: whoever controls Hermes controls this server. The guards are in
 # README.md.
@@ -62,21 +62,20 @@ echo "== Alert reader, jobs and working folder"
 install -m 0755 "$here/wazuh-alerts.py" /usr/local/sbin/hermes-wazuh-alerts
 install -m 0755 "$here/signin.sh" /usr/local/sbin/hermes-signin
 install -d -m 0755 /usr/local/share/hermes-wazuh
-install -m 0644 "$here/prompts/new-alerts.txt" "$here/prompts/daily-summary.txt" /usr/local/share/hermes-wazuh/
+install -m 0644 "$here/prompts/new-alerts.txt" /usr/local/share/hermes-wazuh/
 install -d -m 0700 /var/lib/hermes-wazuh
 install -d -m 0750 -o hermes -g hermes "$home/soc" "$home/.hermes/scripts"
 install -m 0644 -o hermes -g hermes "$here/agent-rules.md" "$home/soc/AGENTS.md"
-for what in new summary; do
-  printf '#!/bin/bash\nexec sudo -n /usr/local/sbin/hermes-wazuh-alerts %s\n' "$what" >"$home/.hermes/scripts/wazuh-$what.sh"
-  chown hermes:hermes "$home/.hermes/scripts/wazuh-$what.sh"
-done
+printf '#!/bin/bash\nexec sudo -n /usr/local/sbin/hermes-wazuh-alerts new\n' >"$home/.hermes/scripts/wazuh-new.sh"
+chown hermes:hermes "$home/.hermes/scripts/wazuh-new.sh"
 
 echo "== Settings"
 set_() { as_hermes "$hermes" config set "$1" "$2" >/dev/null || die "couldn't set $1"; }
 set_ timezone America/Chicago
 set_ terminal.cwd "$home/soc"
-# Every command on Hermes's danger list waits for a yes in the chat; jobs that run alone can't get one
-set_ approvals.mode manual
+# Commands on Hermes's danger list: a model decides, and asks in the chat when it isn't sure (the
+# owner's choice; "manual" always asks). Jobs that run alone can't get a yes, so they're refused
+set_ approvals.mode smart
 set_ approvals.cron_mode deny
 set_ approvals.unattended_mode deny
 # Jobs read text that attackers can write, so they get no tools. "todo" stays: it touches nothing, and
