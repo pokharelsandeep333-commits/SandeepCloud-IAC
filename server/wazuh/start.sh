@@ -19,7 +19,7 @@ if [ -n "$kuma" ]; then
   echo "$kuma # uptime-kuma" >>/etc/hosts
 else
   echo "The Ad-Blocker isn't visible on the tailnet, so pushes to Uptime Kuma will fail. Apply the" >&2
-  echo "Tailscale policy that lets tag:wazuh reach it, then run this script again." >&2
+  echo "Tailscale policy that lets tag:aws reach it, then run this script again." >&2
 fi
 
 echo "== Starting Wazuh (the first start downloads about 3 GB)"

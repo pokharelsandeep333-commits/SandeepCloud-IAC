@@ -25,11 +25,11 @@ if tailscale status >/dev/null 2>&1; then
 else
   keyfile="$(mktemp -p /run)"
   trap 'rm -f "$keyfile"' EXIT
-  read -rsp "Tailscale auth key (one-off, tag:wazuh): " key
+  read -rsp "Tailscale auth key (one-off, tag:aws): " key
   echo
   printf '%s' "$key" >"$keyfile"
   unset key
-  tailscale up --auth-key="file:$keyfile" --hostname=wazuh --advertise-tags=tag:wazuh \
+  tailscale up --auth-key="file:$keyfile" --hostname=wazuh --advertise-tags=tag:aws \
     --accept-dns=false --ssh
   rm -f "$keyfile"
 fi
