@@ -12,6 +12,10 @@
 # Every alert since the start, as JSON, one folder per month (wazuh.exclude drops the text copies)
 /var/lib/docker/volumes/wazuh_logs/_data/alerts
 
+# Hermes: settings, memory, skills, jobs and chats (wazuh.exclude drops its logins and programs)
+/home/hermes/.hermes
+/home/hermes/soc
+
 # The server's own Wazuh agent: its identity and config
 /var/ossec/etc/client.keys
 /var/ossec/etc/ossec.conf

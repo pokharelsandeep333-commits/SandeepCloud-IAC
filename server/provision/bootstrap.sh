@@ -162,6 +162,9 @@ case "$host" in
     install -m 0644 "$repo/server/wazuh/wazuh-health.service" "$repo/server/wazuh/wazuh-health.timer" \
       /etc/systemd/system/
     systemctl daemon-reload
+    # The backup expects these folders. Hermes itself is installed by hand (server/hermes/install.sh)
+    id hermes >/dev/null 2>&1 || useradd --create-home --shell /bin/bash --comment "Hermes Agent" hermes
+    install -d -m 0750 -o hermes -g hermes /home/hermes/.hermes /home/hermes/soc
     ;;
 esac
 
