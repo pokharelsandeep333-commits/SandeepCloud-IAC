@@ -35,7 +35,7 @@ The **Wazuh server**: manager, indexer and dashboard on one EC2 server. Nothing 
 2. **A Tailscale auth key:** one-off, tagged `tag:wazuh`.
 3. **R2:** a new bucket for these backups, and a token for that bucket only (Object Read & Write). A new restic password, kept in Bitwarden.
 4. **Uptime Kuma:** two push monitors. "Wazuh" (the check runs every 5 minutes, so an interval of 15 minutes) and "Wazuh backup" (26 hours).
-5. **AWS budget:** the hand-made `monthly-cost` budget warns at $20. Raise it, or it goes off in the first week.
+5. **AWS budget:** the hand-made `monthly-cost` budget is at $90 since 2027-01-01. It counts cost before credits, so a low one goes off in the first week.
 
 ## 1. Build (Sandeep, a fresh PowerShell window)
 
@@ -89,19 +89,23 @@ sudo systemctl enable --now restic-backup-r2.timer
 
 The repository path in `r2.env` ends in `/wazuh`. The timer fires at 06:15 UTC. If the server is off then, the backup runs at the next start.
 
-## 4. Prove it: destroy and rebuild, before any agent depends on it
+## 4. Rebuild the server from its backup
+
+**Passed on 2027-01-01:** all 99 files came back, and the restore itself took under 3 minutes. Everything in the dashboard from before the rebuild is gone; the alerts are back as files.
+
+Pause the "Wazuh" monitor in Uptime Kuma first, and resume it at the end.
 
 1. Make a fresh backup (`sudo systemctl start restic-backup@r2.service`) and write down the server's Tailscale IPv4 address.
-2. In `terraform.tfvars`, set `termination_protection = false`, plan and apply. **Expected:** `1 to change`.
+2. In `terraform.tfvars`, set `termination_protection = false` and `repo_ref` to the newest commit on `main`. In `main.tf`, take out `prevent_destroy`. Plan and apply. **Expected:** `1 to change`.
 3. `terraform plan "-replace=aws_instance.wazuh" -out tfplan`. **Expected:** `1 to add, 0 to change, 1 to destroy`, and the one is the server. Apply.
-4. Delete the old `wazuh` machine in Tailscale, and make a new auth key.
+4. Delete the old `wazuh` machine in Tailscale before the restore, or the new one is called `wazuh-1`. Make a new auth key.
 5. Log in with the new `first_login`, wait for cloud-init, fill in the backup keys as above, then:
    ```bash
    sudo /home/ubuntu/SandeepCloud-IAC/server/provision/restore.sh wazuh
    ```
 6. In Tailscale, give the new machine the old IPv4 address (Machines, then Edit machine IPv4).
 7. Check: the old dashboard password works, and last week's alert files are back in `/var/lib/docker/volumes/wazuh_logs/_data/alerts`.
-8. Put `termination_protection` back to `true`, and add `prevent_destroy = true` to the server's `lifecycle` block in a PR.
+8. Put `termination_protection` and `prevent_destroy` back to `true`, plan and apply. **Expected:** `1 to change`.
 
 ## 5. Running hours
 
