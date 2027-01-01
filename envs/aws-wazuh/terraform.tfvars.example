@@ -3,5 +3,5 @@ account_id     = "<ACCOUNT_ID>"       # aws sts get-caller-identity --profile sa
 repo_ref       = "<FULL_COMMIT_SHA>"  # git rev-parse origin/main
 ssh_public_key = "ssh-ed25519 <KEY>"  # without its comment
 
-# Leave this out for the first two weeks (day and night), then 10 hours a day:
+# Hours the server is on, South Dakota time. Leave it out to run day and night, for example while building:
 # run_hours = { start = 12, stop = 22 }
