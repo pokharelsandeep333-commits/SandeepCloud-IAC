@@ -1,6 +1,6 @@
 # server/beszel/
 
-The [Beszel](https://beszel.dev/) resource agent: CPU, memory, disk, network and container graphs of each server, on the hub in the homelab laptop's WSL. Same files for SandeepCloud and the Ad-Blocker.
+The [Beszel](https://beszel.dev/) resource agent: CPU, memory, disk, network and container graphs of each server, on the hub in the homelab laptop's WSL. Same files for SandeepCloud, the Ad-Blocker and the Wazuh server.
 
 ```bash
 sudo bash server/beszel/install.sh    # on the server, from the repo clone, once it's on the tailnet
@@ -24,6 +24,6 @@ Access to Docker's socket is as good as root, and mounting it read-only doesn't 
 
 ## Limits
 
-- **Upgrades:** the hub first, then `BESZEL_VERSION` and `BESZEL_SHA256` in `install.sh`, then run it on both servers. Check that release's `agent/docker.go` for new Docker calls first: the gateway refuses anything it doesn't know. Dependabot doesn't cover this pin.
+- **Upgrades:** the hub first, then `BESZEL_VERSION` and `BESZEL_SHA256` in `install.sh`, then run it on all three servers. Check that release's `agent/docker.go` for new Docker calls first: the gateway refuses anything it doesn't know. Dependabot doesn't cover this pin.
 - **Memory:** about 30 MB for both services. The agent is capped at 128 MB and the gateway at 96 MB, and if the server runs out of memory, the agent is stopped before the apps.
 - **Not tested yet:** the step inside a full `restore.sh` run. The installer itself ran on both live servers on 2026-12-23; on SandeepCloud it replaced the first install from 2026-10-29 in place.

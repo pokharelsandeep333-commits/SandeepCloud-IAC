@@ -3,8 +3,9 @@
 # this repo, once the server is on the tailnet:
 #   sudo ./server/beszel/install.sh
 #
-# Same on SandeepCloud and the Ad-Blocker. Safe to re-run; it restarts only the agent and its
-# statistics gateway, never Docker or an app. No secrets: hub-key.pub is the hub's public key.
+# Same on SandeepCloud, the Ad-Blocker and the Wazuh server. Safe to re-run; it restarts only
+# the agent and its statistics gateway, never Docker or an app. No secrets: hub-key.pub is the
+# hub's public key.
 # restore.sh runs it on a rebuilt server. Then set the server's address in the Beszel dashboard.
 set -euo pipefail
 umask 022

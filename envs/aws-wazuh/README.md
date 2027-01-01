@@ -6,6 +6,7 @@ The **Wazuh server**: manager, indexer and dashboard on one EC2 server. Nothing 
 |---|---|
 | Agents (port 1514) | Tailscale |
 | The dashboard, `https://wazuh.<tailnet>.ts.net/` | Tailscale Serve |
+| The Beszel hub (port 45876, resource graphs) | Tailscale |
 | Sandeep, first login | Session Manager, in the browser |
 | Sandeep, after that | Tailscale SSH: `ssh ubuntu@wazuh` |
 
@@ -103,7 +104,7 @@ Pause the "Wazuh" monitor in Uptime Kuma first, and resume it at the end.
    ```bash
    sudo /home/ubuntu/SandeepCloud-IAC/server/provision/restore.sh wazuh
    ```
-6. In Tailscale, give the new machine the old IPv4 address (Machines, then Edit machine IPv4).
+6. In Tailscale, give the new machine the old IPv4 address (Machines, then Edit machine IPv4). Then run `sudo bash /home/ubuntu/SandeepCloud-IAC/server/beszel/install.sh` again, so Beszel's agent listens on it.
 7. Check: the old dashboard password works, and last week's alert files are back in `/var/lib/docker/volumes/wazuh_logs/_data/alerts`.
 8. Put `termination_protection` and `prevent_destroy` back to `true`, plan and apply. **Expected:** `1 to change`.
 
