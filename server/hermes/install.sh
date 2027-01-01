@@ -90,6 +90,42 @@ set_ webapp.host 127.0.0.1
 set_ webapp.port "$PORT"
 set_ webapp.public_url "https://$name:$PORT"
 
+echo "== Voice"
+# Voice messages in and out, both on this server: Whisper listens, Piper speaks. Whisper would install
+# itself on first use. Piper wouldn't, and Hermes would just stay silent. The models (about 200 MB)
+# download on first use
+set_ stt.provider local
+set_ tts.provider piper
+for part in faster_whisper piper; do
+  out="$(as_hermes "$hermes" tools post-setup "$part" 2>&1)" || die "couldn't install $part: $out"
+done
+
+echo "== Images and web pages"
+# Images come from the same ChatGPT subscription as the model. Exa reads web pages, free and without a
+# key; "free" keeps it there even if a key is added one day
+set_ image_gen.provider openai-codex
+set_ web.extract_backend exa
+set_ web.provider_tier.exa free
+
+echo "== Browser"
+# Hermes's own Chromium. It brings no system libraries, and Hermes calls it ready without them, so
+# they're installed here and checked. --no-remove: never at the cost of a package that's already there
+DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends --no-remove \
+  libasound2t64 libatk-bridge2.0-0t64 libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 libdbus-1-3 \
+  libexpat1 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 libxcomposite1 \
+  libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 >/dev/null
+out="$(as_hermes "$hermes" tools post-setup chromium 2>&1)" || die "couldn't install Chromium: $out"
+chrome="$(find "$home/.hermes/tools" -path '*/chromium-*/chrome' -type f -print -quit)"
+[ -n "$chrome" ] || die "Chromium isn't in $home/.hermes/tools"
+missing="$(ldd "$chrome" | grep 'not found' || true)"
+[ -z "$missing" ] || die "Chromium lacks system libraries: $missing"
+
+echo "== Document tools"
+# PDF, Word, Excel and PowerPoint libraries, in the versions this Hermes release pins. They get their own
+# Python environment, apart from Hermes's
+as_hermes "$hermes" pm environment documents --extra documents --extra documents-pdf >/dev/null ||
+  die "couldn't install the document tools"
+
 echo "== Web page"
 [ -s "$home/.hermes/hermes-agent/apps/desktop/dist-webapp/index.html" ] ||
   systemd-run --quiet --pipe --wait --collect --uid=hermes --gid=hermes --working-directory="$home" \

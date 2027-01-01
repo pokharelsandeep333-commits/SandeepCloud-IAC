@@ -18,6 +18,21 @@ It's a script and not Terraform: Terraform builds the machine here, and the live
 
 Every 5 minutes the reader looks at Wazuh's alert file for alerts of level 7 and up, and three things Wazuh rates lower: an SSH login from outside the tailnet, a user's first sudo, and an agent that stopped reporting (told once, after about 20 minutes). With nothing new, the model isn't called. Otherwise the alerts go to the model, grouped by rule and agent. It writes to Telegram only when something needs the owner, and stays silent about blocked scans, benchmark results and updates. The same rule on the same agent comes once an hour, except level 12 and up. Discord still gets level 10 and up straight from Wazuh, so a mistake by the model can't hide those. There is no daily summary. Tailscale SSH logins aren't in there, because they don't go through `sshd`, and Windows logons don't carry an address.
 
+## 🎙️ Voice
+
+Send the bot a voice message and it can answer with one. Whisper (`base`, English) turns speech into text and Piper speaks, both on this server, so no extra speech service gets the audio. Telegram still carries the messages, and the text goes to the AI model like a typed one. The alert job can't speak: its tools stay off.
+
+## 🧰 What the chat can do besides
+
+`install.sh` sets these up too. None needs another paid account, and the alert job can use none of them.
+
+| Tool | Comes from |
+|---|---|
+| Making images | The same ChatGPT subscription as the model |
+| Reading web pages | Exa's free tier, no key. The addresses it reads go to Exa |
+| A browser | Chromium on this server |
+| PDF, Word, Excel and PowerPoint files | Python libraries on this server, in their own environment |
+
 ## 🔒 Full sudo, on purpose
 
 Hermes may run anything as root. Alerts hold text that attackers write, and a model can be tricked by text, so **whoever tricks Hermes controls this server**. That risk is accepted. What limits it:
@@ -40,4 +55,5 @@ sudo hermes-signin                        # change the bot, the password or the 
 
 - **Stop it:** `sudo systemctl disable --now hermes-gateway`.
 - **Take its sudo away:** `sudo rm /etc/sudoers.d/hermes`. The alert job needs sudo too, so it stops working.
-- **Backup:** memory, chats, skills and jobs are in this server's backup. The logins aren't: type them again with `hermes-signin`.
+- **Change the voice:** `sudo -iu hermes hermes config set tts.piper.voice <name>`, then `sudo systemctl restart hermes-gateway`. Hermes can't restart its own gateway.
+- **Backup:** settings, memory, chats, skills and jobs go to R2 every day with this server's backup. The logins aren't: type them again with `hermes-signin`.
