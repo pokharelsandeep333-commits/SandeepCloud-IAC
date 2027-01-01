@@ -1,11 +1,12 @@
 # envs/aws-wazuh/
 
-The **Wazuh server**: manager, indexer and dashboard on one EC2 server. Nothing on the internet can connect to it. What runs inside is in [`server/wazuh/`](../../server/wazuh/README.md).
+The **Wazuh server**: manager, indexer and dashboard on one EC2 server. Nothing on the internet can connect to it. What runs inside is in [`server/wazuh/`](../../server/wazuh/README.md), and the AI agent next to it in [`server/hermes/`](../../server/hermes/README.md).
 
 | Who | Gets in through |
 |---|---|
 | Agents (port 1514) | Tailscale |
 | The dashboard, `https://wazuh.<tailnet>.ts.net/` | Tailscale Serve |
+| Hermes's web app, same address on port 9120 | Tailscale Serve, with its own login |
 | The Beszel hub (port 45876, resource graphs) | Tailscale |
 | Sandeep, first login | Session Manager, in the browser |
 | Sandeep, after that | Tailscale SSH: `ssh ubuntu@wazuh` |
