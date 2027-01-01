@@ -16,7 +16,7 @@ It's a script and not Terraform: Terraform builds the machine here, and the live
 
 ## 🔔 How an alert gets to the phone
 
-Every 5 minutes the reader looks at Wazuh's alert file. With nothing new, the model isn't called. Otherwise the alerts go to the model, grouped by rule and agent. It writes to Telegram only when something needs the owner, and stays silent about blocked scans, benchmark results and updates. The same rule on the same agent comes once an hour, except level 12 and up. Discord still gets level 10 and up straight from Wazuh, so a mistake by the model can't hide those. There is no daily summary.
+Every 5 minutes the reader looks at Wazuh's alert file for alerts of level 7 and up, and three things Wazuh rates lower: an SSH login from outside the tailnet, a user's first sudo, and an agent that stopped reporting (told once, after about 20 minutes). With nothing new, the model isn't called. Otherwise the alerts go to the model, grouped by rule and agent. It writes to Telegram only when something needs the owner, and stays silent about blocked scans, benchmark results and updates. The same rule on the same agent comes once an hour, except level 12 and up. Discord still gets level 10 and up straight from Wazuh, so a mistake by the model can't hide those. There is no daily summary. Tailscale SSH logins aren't in there, because they don't go through `sshd`, and Windows logons don't carry an address.
 
 ## 🔒 Full sudo, on purpose
 
