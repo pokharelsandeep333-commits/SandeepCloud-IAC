@@ -172,10 +172,11 @@ resource "aws_instance" "wazuh" {
 
   tags = { Name = local.name }
 
-  # These only matter on the first boot. A newer image or commit must not touch a live server.
-  # Once the rebuild test has passed (README.md), prevent_destroy = true goes in here too
+  # ami and user_data only matter on the first boot. A newer image or commit must not touch a live
+  # server. prevent_destroy: on since the rebuild test passed (README.md)
   lifecycle {
-    ignore_changes = [ami, user_data]
+    prevent_destroy = true
+    ignore_changes  = [ami, user_data]
   }
 
   # The server needs its way out from the first second
