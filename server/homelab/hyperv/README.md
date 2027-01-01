@@ -13,6 +13,8 @@ SandeepCloud's **home** on the homelab laptop since 2026-10-28 (it stays here, d
 
 **The Default Switch is NAT:** the VM can reach out, and nothing on the internet or the home Wi-Fi can reach in. The tunnel is outbound, and so is Tailscale, so the VM needs no open ports. Before Tailscale is up, the only way in is from the laptop itself, hence the `ssh -J homelab` jump below.
 
+**DNS doesn't use the Default Switch.** DHCP there hands out the laptop's own DNS proxy, which stopped answering on 2027-01-01 and left the VM without name lookups. `bootstrap.sh` installs [`10-own-dns.conf`](../../sandeepcloud/host/etc/systemd/network/10-netplan-eth0.network.d/10-own-dns.conf), so from the next boot the VM asks 1.1.1.1 and 1.0.0.1 directly (or at once with `sudo networkctl reload`). Those servers don't know Tailscale names, so `restore.sh` adds the one this VM needs, the Ad-Blocker's for its messages to Uptime Kuma, to `/etc/hosts`.
+
 Files live in `C:\homelab\vms\` (outside OneDrive): the cached image in `images\`, the VM and its two disks in `sandeepcloud\`.
 
 ## Prerequisites (done 2026-10-27 unless noted)
