@@ -1,0 +1,19 @@
+#!/bin/bash
+# Stop the backup if Wazuh's files look wrong, so a green backup never holds an empty manager.
+# Files only, no containers: the backup also runs right after a start, while Wazuh still loads.
+set -euo pipefail
+
+vol="${VOLUMES_DIR:-/var/lib/docker/volumes}" # overridable for tests only
+fail() {
+  echo "Wazuh check failed: $*" >&2
+  exit 1
+}
+
+for f in ossec.conf sslmanager.key rules/home_soc_tuning.xml rules/home_soc_detections.xml; do
+  [ -s "$vol/wazuh_etc/_data/$f" ] || fail "$f is missing or empty"
+done
+[ -s "$vol/wazuh_api/_data/security/rbac.db" ] || fail "the API's user database is missing"
+# The manager raises alerts about itself every day, so an old newest file means it has stopped
+[ -n "$(find "$vol/wazuh_logs/_data/alerts" -type f -mtime -2 -size +0 -print -quit)" ] ||
+  fail "no alert was written in the last 2 days"
+echo "Wazuh check passed"

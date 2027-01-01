@@ -1,0 +1,6 @@
+#!/bin/sh
+# docker compose for the Wazuh stack, with its passwords file. Installed in /usr/local/sbin.
+#   sudo wazuh-compose ps
+#   sudo wazuh-compose up -d --force-recreate --no-deps wazuh.manager   (after a config or rule change)
+exec docker compose --env-file /opt/wazuh/.env \
+  -f "${WAZUH_COMPOSE_FILE:-/home/ubuntu/SandeepCloud-IAC/server/wazuh/docker-compose.yml}" "$@"

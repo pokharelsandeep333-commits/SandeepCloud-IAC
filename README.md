@@ -180,7 +180,7 @@ flowchart LR
 
 | Job | What it runs | Fails the build? |
 |---|---|---|
-| 🎨 **Format · Validate · Lint** | `terraform fmt -check` (whole repo), `init -backend=false` + `validate` for `envs/cloudflare`, `envs/azure-drill` and `envs/azure-adblocker`, TFLint | ✅ Yes |
+| 🎨 **Format · Validate · Lint** | `terraform fmt -check` (whole repo), `init -backend=false` + `validate` for `envs/cloudflare`, `envs/azure-drill`, `envs/azure-adblocker` and `envs/aws-wazuh`, TFLint | ✅ Yes |
 | 🛡️ **Security scan** | Checkov (Terraform + this workflow) and Trivy, uploaded to code scanning, then a 🚦 gate | ✅ Yes, on any finding not skipped in code with a reason |
 | 🔐 **Secret scan** | gitleaks across the **whole git history** | ✅ Yes |
 
@@ -206,6 +206,7 @@ The rows under `archive/aws/` describe the former AWS stack.
 | 🚪 No SSH from the internet: port 22 opens to one IP for the first login, then Tailscale SSH takes over | `envs/azure-adblocker`, `envs/azure-drill` |
 | 🧱 A WAF rule blocks hidden files (`/.env`, `/.git`), and the wiki sits behind Cloudflare Access | `envs/cloudflare/waf.tf`, `access.tf` |
 | 🔑 The tunnel token and the backup keys stay out of Terraform and its state | `envs/cloudflare/tunnel.tf`, `server/provision/` |
+| 🚪 No inbound rules at all on the Wazuh server; IMDSv2 with one hop, encrypted disk, termination protection, `allowed_account_ids` | `envs/aws-wazuh` |
 | 🧷 `prevent_destroy` + `ignore_changes = [ami, user_data]` on both servers: a new AMI can never replace a live box | `archive/aws/modules/web-host` |
 | 🚪 No ingress on port 22; the module's input validation refuses it | `archive/aws/modules/web-host` |
 | 🔐 IMDSv2 required, encrypted gp3 root volumes, termination protection | `archive/aws/modules/web-host` |
@@ -234,6 +235,9 @@ Phase 3 took the first scan's **25 findings (Checkov 16, Trivy 9)** to zero: **7
 | `CKV_AZURE_119` / `AZU-0076` public IP on the network interface | fire drill VM (`envs/azure-drill`) | The cheapest way out to the internet and the way in for the first login. Nothing is let in after that, and the VM lives for hours |
 | `AZU-0047`, `CKV_AZURE_160` ports 80, 443 and 853 open to all; `CKV_AZURE_119` / `AZU-0076` public IP | Ad-Blocker VM (`envs/azure-adblocker`) | Public encrypted DNS is the product (HTTPS, and TLS for Android). Port 80 only answers Let's Encrypt and redirects. The dashboard is on Tailscale only |
 
+| `CKV_AWS_130` / `AWS-0164` public address, `AWS-0104` outbound to any address | Wazuh server (`envs/aws-wazuh`) | The cheapest way out: a NAT gateway costs over $30 a month. Nothing is let in, and outbound is limited to TCP 80 and 443, and UDP |
+| `CKV2_AWS_11` / `AWS-0178` flow logs, `CKV_AWS_126` detailed monitoring, `CKV_AWS_297` customer-managed key on the schedules | Wazuh server (`envs/aws-wazuh`) | Each costs money and adds little: nothing is let in, Uptime Kuma watches the server, and a schedule only holds an hour and a server ID |
+
 ## 📁 Repository layout
 
 ```text
@@ -241,12 +245,13 @@ Phase 3 took the first scan's **25 findings (Checkov 16, Trivy 9)** to zero: **7
 ├── ☁️ envs/cloudflare/      Root module for the Cloudflare zone (DNS, tunnel, WAF, Access, alerts, Email Routing), state in R2
 ├── 🔥 envs/azure-drill/     Root module for the fire drill: one throwaway VM on Azure for Students
 ├── 🚫 envs/azure-adblocker/ Root module for the Ad-Blocker: one small, long-lived VM on Azure for Students, state in R2
+├── 🛡️ envs/aws-wazuh/       Root module for the Wazuh server on AWS, state in R2
 ├── 🧩 modules/cloudflare-zone/  DNS records and Email Routing rules for one zone
 ├── 🖥️ server/               What runs inside the servers: compose files, host hardening, backups, cloud-init + restore
 ├── 📖 docs/                 RUNBOOK-migrate.md: the move, step by step
 ├── 🗄️ archive/aws/          The former AWS stack (bootstrap/, envs/prod/, modules/web-host/), frozen 2026-12-09
 ├── ⚙️ .github/workflows/    iac.yml: the CI pipeline above
-└── 🔍 .tflint.hcl           TFLint config (Terraform and Azure rulesets)
+└── 🔍 .tflint.hcl           TFLint config (Terraform, Azure and AWS rulesets)
 ```
 
 ## 🚀 Running it
@@ -256,6 +261,7 @@ Plans and applies run **locally from PowerShell**, never in CI. The step-by-step
 - ☁️ [`envs/cloudflare/README.md`](envs/cloudflare/README.md): the zone, with its R2 backend and two scoped tokens
 - 🔥 [`envs/azure-drill/README.md`](envs/azure-drill/README.md): the fire drill server, built and destroyed the same day
 - 🚫 [`envs/azure-adblocker/README.md`](envs/azure-adblocker/README.md): the Ad-Blocker, from building it to pointing `dns.` at it
+- 🛡️ [`envs/aws-wazuh/README.md`](envs/aws-wazuh/README.md): the Wazuh server, from building it to proving a rebuild
 - 🗄️ Archived, for reference: [`archive/aws/bootstrap/README.md`](archive/aws/bootstrap/README.md) (state bucket) and [`archive/aws/envs/prod/README.md`](archive/aws/envs/prod/README.md) (the AWS account)
 
 ```powershell

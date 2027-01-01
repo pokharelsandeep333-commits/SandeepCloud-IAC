@@ -1,0 +1,5 @@
+// Restart by itself when an update needs it (a new kernel, for example).
+// 11:10 UTC is 05:10 in South Dakota (06:10 in summer), 20 minutes after the Ad-Blocker. Once the
+// server has running hours (envs/aws-wazuh, run_hours), its daily stop and start does this job.
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "11:10";

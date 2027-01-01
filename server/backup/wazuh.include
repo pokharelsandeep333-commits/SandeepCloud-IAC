@@ -1,0 +1,18 @@
+# What restic backs up on the Wazuh server (restic --files-from: one path or glob per line).
+# Left out: the indexer's database (rebuilt from new alerts; the alerts themselves are below) and
+# the vulnerability feed (about 15 GB, downloaded again).
+
+# Passwords, certificates with their CA key, the rendered config, the health check's settings
+/opt/wazuh
+
+# The manager: agent keys, groups, rules and lists; and the API's own keys and users
+/var/lib/docker/volumes/wazuh_etc/_data
+/var/lib/docker/volumes/wazuh_api/_data
+
+# Every alert since the start, as JSON and text, one folder per month
+/var/lib/docker/volumes/wazuh_logs/_data/alerts
+
+# The server's own Wazuh agent: its identity and config
+/var/ossec/etc/client.keys
+/var/ossec/etc/ossec.conf
+/var/ossec/etc/local_internal_options.conf

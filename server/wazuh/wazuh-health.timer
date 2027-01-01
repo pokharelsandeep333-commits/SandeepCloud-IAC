@@ -1,0 +1,11 @@
+# The first check waits 10 minutes after a start: Wazuh needs about 5 to load
+[Unit]
+Description=Check Wazuh every 5 minutes
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

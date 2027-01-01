@@ -1,0 +1,123 @@
+# Wazuh 4.14.12 on one server: the official single-node stack (wazuh/wazuh-docker v4.14.12),
+# changed where it was too open:
+#   - only 1514 (agents) is published. The dashboard is on 127.0.0.1, for tailscale serve. The
+#     API, the indexer, syslog and agent enrollment (1515) stay inside Docker's network.
+#   - no default passwords: they come from /opt/wazuh/.env, which setup.sh writes.
+#   - custom rules come from this folder, so git is the master copy.
+# Run it with wazuh-compose (sudo wazuh-compose ps), which adds the .env file.
+# Agents must never be newer than the manager: bootstrap.sh pins their version.
+name: wazuh
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  wazuh.manager:
+    image: wazuh/wazuh-manager:4.14.12@sha256:f7886406c49da4aa4fe3636f3e9e2d564c8b97c45e72c28d6c73f011114a2290
+    container_name: wazuh-manager
+    hostname: wazuh.manager
+    restart: always
+    logging: *logging
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 655360, hard: 655360 }
+    ports:
+      # Every address, not just Tailscale's: if Tailscale is late at boot, that bind would fail
+      # and the manager wouldn't start. The security group lets nothing in from the internet.
+      - "1514:1514"
+    environment:
+      INDEXER_URL: https://wazuh.indexer:9200
+      INDEXER_USERNAME: admin
+      INDEXER_PASSWORD: ${INDEXER_PASSWORD:?run setup.sh first}
+      FILEBEAT_SSL_VERIFICATION_MODE: full
+      SSL_CERTIFICATE_AUTHORITIES: /etc/ssl/root-ca.pem
+      SSL_CERTIFICATE: /etc/ssl/filebeat.pem
+      SSL_KEY: /etc/ssl/filebeat.key
+      API_USERNAME: wazuh-wui
+      API_PASSWORD: ${API_PASSWORD:?run setup.sh first}
+    volumes:
+      - wazuh_api:/var/ossec/api/configuration
+      - wazuh_etc:/var/ossec/etc
+      - wazuh_logs:/var/ossec/logs
+      - wazuh_queue:/var/ossec/queue
+      - wazuh_multigroups:/var/ossec/var/multigroups
+      - wazuh_integrations:/var/ossec/integrations
+      - wazuh_active_response:/var/ossec/active-response/bin
+      - wazuh_agentless:/var/ossec/agentless
+      - wazuh_wodles:/var/ossec/wodles
+      - wazuh_filebeat_etc:/etc/filebeat
+      - wazuh_filebeat_var:/var/lib/filebeat
+      - /opt/wazuh/certs/root-ca-manager.pem:/etc/ssl/root-ca.pem:ro
+      - /opt/wazuh/certs/wazuh.manager.pem:/etc/ssl/filebeat.pem:ro
+      - /opt/wazuh/certs/wazuh.manager-key.pem:/etc/ssl/filebeat.key:ro
+      # The image copies everything under /wazuh-config-mount over /var/ossec when it starts
+      - /opt/wazuh/config/wazuh_manager.conf:/wazuh-config-mount/etc/ossec.conf:ro
+      - ./rules/home_soc_tuning.xml:/wazuh-config-mount/etc/rules/home_soc_tuning.xml:ro
+      - ./rules/home_soc_detections.xml:/wazuh-config-mount/etc/rules/home_soc_detections.xml:ro
+
+  wazuh.indexer:
+    image: wazuh/wazuh-indexer:4.14.12@sha256:0f2510adb97bd9fb7032138728c4cb71bc296824f6f399a7fd3412ff37b5dfcf
+    container_name: wazuh-indexer
+    hostname: wazuh.indexer
+    restart: always
+    logging: *logging
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 65536, hard: 65536 }
+    environment:
+      OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"
+    volumes:
+      - wazuh_indexer_data:/var/lib/wazuh-indexer
+      - /opt/wazuh/certs/root-ca.pem:/usr/share/wazuh-indexer/config/certs/root-ca.pem:ro
+      - /opt/wazuh/certs/wazuh.indexer-key.pem:/usr/share/wazuh-indexer/config/certs/wazuh.indexer.key:ro
+      - /opt/wazuh/certs/wazuh.indexer.pem:/usr/share/wazuh-indexer/config/certs/wazuh.indexer.pem:ro
+      - /opt/wazuh/certs/admin.pem:/usr/share/wazuh-indexer/config/certs/admin.pem:ro
+      - /opt/wazuh/certs/admin-key.pem:/usr/share/wazuh-indexer/config/certs/admin-key.pem:ro
+      - ./config/wazuh.indexer.yml:/usr/share/wazuh-indexer/config/opensearch.yml:ro
+      - /opt/wazuh/config/internal_users.yml:/usr/share/wazuh-indexer/config/opensearch-security/internal_users.yml:ro
+
+  wazuh.dashboard:
+    image: wazuh/wazuh-dashboard:4.14.12@sha256:c4e3395ac49013d4d948ddbe90614927e6753462a6796c7deda393af94c3caf8
+    container_name: wazuh-dashboard
+    hostname: wazuh.dashboard
+    restart: always
+    logging: *logging
+    depends_on:
+      - wazuh.indexer
+    ports:
+      # Not 443: tailscale serve holds that one on the Tailscale address
+      - "127.0.0.1:10443:5601"
+    environment:
+      INDEXER_USERNAME: admin
+      INDEXER_PASSWORD: ${INDEXER_PASSWORD:?run setup.sh first}
+      WAZUH_API_URL: https://wazuh.manager
+      DASHBOARD_USERNAME: kibanaserver
+      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:?run setup.sh first}
+      API_USERNAME: wazuh-wui
+      API_PASSWORD: ${API_PASSWORD:?run setup.sh first}
+    volumes:
+      - wazuh_dashboard_config:/usr/share/wazuh-dashboard/data/wazuh/config
+      - wazuh_dashboard_custom:/usr/share/wazuh-dashboard/plugins/wazuh/public/assets/custom
+      - /opt/wazuh/certs/wazuh.dashboard.pem:/usr/share/wazuh-dashboard/certs/wazuh-dashboard.pem:ro
+      - /opt/wazuh/certs/wazuh.dashboard-key.pem:/usr/share/wazuh-dashboard/certs/wazuh-dashboard-key.pem:ro
+      - /opt/wazuh/certs/root-ca.pem:/usr/share/wazuh-dashboard/certs/root-ca.pem:ro
+      - ./config/opensearch_dashboards.yml:/usr/share/wazuh-dashboard/config/opensearch_dashboards.yml:ro
+      - /opt/wazuh/config/wazuh.yml:/usr/share/wazuh-dashboard/data/wazuh/config/wazuh.yml
+
+# Fixed names: the backup lists these folders (server/backup/wazuh.include)
+volumes:
+  wazuh_api: { name: wazuh_api }
+  wazuh_etc: { name: wazuh_etc }
+  wazuh_logs: { name: wazuh_logs }
+  wazuh_queue: { name: wazuh_queue }
+  wazuh_multigroups: { name: wazuh_multigroups }
+  wazuh_integrations: { name: wazuh_integrations }
+  wazuh_active_response: { name: wazuh_active_response }
+  wazuh_agentless: { name: wazuh_agentless }
+  wazuh_wodles: { name: wazuh_wodles }
+  wazuh_filebeat_etc: { name: wazuh_filebeat_etc }
+  wazuh_filebeat_var: { name: wazuh_filebeat_var }
+  wazuh_indexer_data: { name: wazuh_indexer_data }
+  wazuh_dashboard_config: { name: wazuh_dashboard_config }
+  wazuh_dashboard_custom: { name: wazuh_dashboard_custom }

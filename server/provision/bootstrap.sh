@@ -1,20 +1,20 @@
 #!/bin/bash
 # First-boot setup of a new server. cloud-init runs it as root (cloud-init.yaml.tftpl):
-#   bootstrap.sh sandeepcloud|adblocker
+#   bootstrap.sh sandeepcloud|adblocker|wazuh
 #
 # Installs everything that needs no secret: Docker, Tailscale, the Wazuh agent, restic
 # and the backup units, nginx and certbot on the Ad-Blocker, cloudflared on SandeepCloud
 # (off until tunnel-up.sh), and the host hardening copied from the live servers
 # (server/<host>/host/etc). It starts no app and joins no network; restore.sh does that
-# once the keys are typed in. Safe to re-run.
+# once the keys are typed in (server/wazuh/setup.sh for a first Wazuh install). Safe to re-run.
 set -euo pipefail
 umask 022
 
 host="${1:-}"
 case "$host" in
-  sandeepcloud | adblocker) ;;
+  sandeepcloud | adblocker | wazuh) ;;
   *)
-    echo "usage: $0 sandeepcloud|adblocker" >&2
+    echo "usage: $0 sandeepcloud|adblocker|wazuh" >&2
     exit 2
     ;;
 esac
@@ -63,7 +63,7 @@ keyring() {
   rm -rf "$gh"
 }
 
-# 1 GB swap on both servers: SandeepCloud uses about half of it, and the Ad-Blocker has only
+# 1 GB swap on every server: SandeepCloud uses about half of it, and the Ad-Blocker has only
 # 1 GB of memory. Before the installs, which need memory too
 if [ -z "$(swapon --show --noheadings)" ]; then
   fallocate -l 1G /swapfile
@@ -155,6 +155,14 @@ case "$host" in
   adblocker)
     install -d -m 0755 /var/www/certbot /opt/adguardhome /opt/adguardhome/conf /opt/adguardhome/work
     ;;
+  wazuh)
+    install -m 0755 "$repo/server/wazuh/wazuh-compose" /usr/local/sbin/wazuh-compose
+    install -m 0755 "$repo/server/wazuh/health.sh" /usr/local/sbin/wazuh-health
+    # The health check stays off until start.sh has seen Wazuh work
+    install -m 0644 "$repo/server/wazuh/wazuh-health.service" "$repo/server/wazuh/wazuh-health.timer" \
+      /etc/systemd/system/
+    systemctl daemon-reload
+    ;;
 esac
 
 # restic, the backup scripts and units (timers stay off until restore.sh)
@@ -165,3 +173,6 @@ install -d -m 0755 /var/lib/sandeepcloud-provision
 echo "bootstrap $host done $(date -u +%FT%TZ) at $(git -c safe.directory="$repo" -C "$repo" rev-parse --short HEAD)" \
   >/var/lib/sandeepcloud-provision/bootstrap.done
 echo "bootstrap: $host ready. Next, as root: $repo/server/provision/restore.sh $host"
+if [ "$host" = wazuh ]; then
+  echo "           (or, with no backup yet: $repo/server/wazuh/setup.sh)"
+fi

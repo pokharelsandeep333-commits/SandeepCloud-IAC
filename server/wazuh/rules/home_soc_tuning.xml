@@ -1,0 +1,268 @@
+<!--
+  Home SOC tuning rules. Master copy: this file (server/wazuh/rules).
+  The manager copies it to /var/ossec/etc/rules/home_soc_tuning.xml each time it starts.
+  Custom IDs: 100100-100199 = tuning (noise suppression). 100200+ = detections.
+-->
+<group name="local,apparmor,home_soc_tuning,">
+
+  <!--
+    2026-10-09: Ubuntu 26.04's AppArmor "who" profile denies reads of /etc/passwd and
+    /etc/nsswitch.conf at every SSH login (adblocker). Benign: 42/42 rule 52002 alerts were
+    exactly this, timestamps matched SSH logins. Silence ONLY this exact combination:
+    profile=who, comm=who, read of those two files. Any other AppArmor denial still alerts.
+    Example:
+    kernel: audit: type=1400 audit(...): apparmor="DENIED" operation="open" class="file" profile="who" name="/etc/nsswitch.conf" pid=16069 comm="who" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+  -->
+  <rule id="100100" level="0">
+    <if_sid>52002</if_sid>
+    <match type="pcre2">operation="open" class="file" profile="who" name="/etc/(?:passwd|nsswitch\.conf)" pid=\d+ comm="who" requested_mask="r" </match>
+    <description>AppArmor: benign who-profile read denial at SSH login (Ubuntu 26.04), suppressed</description>
+  </rule>
+
+</group>
+
+<group name="local,docker,home_soc_tuning,">
+
+  <!--
+    2026-10-09: the Docker listener on sandeepcloud reports every `docker exec` as 87907 (level 3). Docker HEALTHCHECKs
+    and Nextcloud's cron also run as execs, which is about 14k alerts/day of noise. Silence ONLY each exact command
+    in the exact container it belongs to (verified with `docker inspect .Config.Healthcheck`). The same command in
+    another container, any other command, and shells (87908) still alert.
+    \Q...\E = literal text in PCRE2. Docker may append a trailing space to the action, hence \s*$.
+  -->
+  <rule id="100102" level="0">
+    <if_sid>87907</if_sid>
+    <field name="docker.Actor.Attributes.name" type="pcre2">^sandeepcloud_db_1$</field>
+    <field name="docker.Action" type="pcre2">^\Qexec_start: healthcheck.sh --connect --innodb_initialized\E\s*$</field>
+    <description>Docker: MariaDB healthcheck exec (sandeepcloud_db_1), suppressed</description>
+  </rule>
+
+  <rule id="100103" level="0">
+    <if_sid>87907</if_sid>
+    <field name="docker.Actor.Attributes.name" type="pcre2">^sandeepcloud-redis-1$</field>
+    <field name="docker.Action" type="pcre2">^\Qexec_start: redis-cli ping\E\s*$</field>
+    <description>Docker: Redis healthcheck exec (sandeepcloud-redis-1), suppressed</description>
+  </rule>
+
+  <rule id="100104" level="0">
+    <if_sid>87907</if_sid>
+    <field name="docker.Actor.Attributes.name" type="pcre2">^sandeepcloud_shiftsentry$</field>
+    <field name="docker.Action" type="pcre2">^\Qexec_start: node -e fetch('http://127.0.0.1:3000/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))\E\s*$</field>
+    <description>Docker: ShiftSentry healthcheck exec (sandeepcloud_shiftsentry), suppressed</description>
+  </rule>
+
+  <rule id="100105" level="0">
+    <if_sid>87907</if_sid>
+    <field name="docker.Actor.Attributes.name" type="pcre2">^sandeepcloud_nextcloud_1$</field>
+    <field name="docker.Action" type="pcre2">^\Qexec_start: curl -f http://localhost/status.php\E\s*$</field>
+    <description>Docker: Nextcloud healthcheck exec (sandeepcloud_nextcloud_1), suppressed</description>
+  </rule>
+
+  <rule id="100106" level="0">
+    <if_sid>87907</if_sid>
+    <field name="docker.Actor.Attributes.name" type="pcre2">^sandeepcloud_watchtower$</field>
+    <field name="docker.Action" type="pcre2">^\Qexec_start: /watchtower --health-check\E\s*$</field>
+    <description>Docker: Watchtower healthcheck exec (sandeepcloud_watchtower), suppressed</description>
+  </rule>
+
+  <!-- Nextcloud background jobs: the host's cron runs `docker exec ... php -f /var/www/html/cron.php` every 5 min -->
+  <rule id="100107" level="0">
+    <if_sid>87907</if_sid>
+    <field name="docker.Actor.Attributes.name" type="pcre2">^sandeepcloud_nextcloud_1$</field>
+    <field name="docker.Action" type="pcre2">^\Qexec_start: php -f /var/www/html/cron.php\E\s*$</field>
+    <description>Docker: Nextcloud cron.php exec (sandeepcloud_nextcloud_1), suppressed</description>
+  </rule>
+
+  <!--
+    2026-11-02: health checks added in SandeepCloud-IAC PR #29 (portfolio, arc-vault, nginx), plus Uptime Kuma's
+    image HEALTHCHECK (CMD-SHELL, so Docker runs it through /bin/sh -c). Actions copied from live 87907 alerts.
+    arc-vault's command has a "<", which XML can't hold raw, so it is \x3c outside the \Q...\E literal.
+  -->
+  <rule id="100110" level="0">
+    <if_sid>87907</if_sid>
+    <field name="docker.Actor.Attributes.name" type="pcre2">^sandeepcloud_portfolio$</field>
+    <field name="docker.Action" type="pcre2">^\Qexec_start: wget -q --spider http://127.0.0.1/\E\s*$</field>
+    <description>Docker: portfolio healthcheck exec (sandeepcloud_portfolio), suppressed</description>
+  </rule>
+
+  <rule id="100111" level="0">
+    <if_sid>87907</if_sid>
+    <field name="docker.Actor.Attributes.name" type="pcre2">^arc-vault$</field>
+    <field name="docker.Action" type="pcre2">^\Qexec_start: node -e fetch('http://127.0.0.1:3000/').then((response) => process.exit(response.status \E\x3c\Q 500 ? 0 : 1)).catch(() => process.exit(1))\E\s*$</field>
+    <description>Docker: arc-vault healthcheck exec (arc-vault), suppressed</description>
+  </rule>
+
+  <rule id="100112" level="0">
+    <if_sid>87907</if_sid>
+    <field name="docker.Actor.Attributes.name" type="pcre2">^sandeepcloud_nginx_1$</field>
+    <field name="docker.Action" type="pcre2">^\Qexec_start: curl -fsS -o /dev/null -H Host: sandeeppokharel.com.np http://127.0.0.1/\E\s*$</field>
+    <description>Docker: nginx healthcheck exec (sandeepcloud_nginx_1), suppressed</description>
+  </rule>
+
+  <rule id="100113" level="0">
+    <if_sid>87907</if_sid>
+    <field name="docker.Actor.Attributes.name" type="pcre2">^uptime-kuma$</field>
+    <field name="docker.Action" type="pcre2">^\Qexec_start: /bin/sh -c extra/healthcheck\E\s*$</field>
+    <description>Docker: Uptime Kuma healthcheck exec (uptime-kuma), suppressed</description>
+  </rule>
+  <!-- 2026-12-23: AdGuard Home on the Ad-Blocker (agent 004). Must match the healthcheck in
+       SandeepCloud-IAC server/adblocker/adguardhome/docker-compose.yml. \x26 is an ampersand -->
+  <rule id="100114" level="0">
+    <if_sid>87907</if_sid>
+    <field name="docker.Actor.Attributes.name" type="pcre2">^adguardhome$</field>
+    <field name="docker.Action" type="pcre2">^\Qexec_start: /bin/sh -c nslookup -timeout=3 healthcheck.adguardhome.test. 127.0.0.1 \E\x26\x26\Q wget -q -T 3 -O /dev/null http://127.0.0.1/login.html\E\s*$</field>
+    <description>Docker: AdGuard Home healthcheck exec (adguardhome), suppressed</description>
+  </rule>
+
+  <!--
+    2026-12-24: the portfolio's Redis and API health checks were never covered: 231,569 level 3 alerts since
+    2026-11-27, about 87 percent of everything from sandeepcloud. Commands copied from the live containers.
+    They must match server/sandeepcloud/docker-compose.yml in SandeepCloud-IAC.
+  -->
+  <rule id="100115" level="0">
+    <if_sid>87907</if_sid>
+    <field name="docker.Actor.Attributes.name" type="pcre2">^sandeepcloud-portfolio-redis-1$</field>
+    <field name="docker.Action" type="pcre2">^\Qexec_start: redis-cli ping\E\s*$</field>
+    <description>Docker: portfolio Redis healthcheck exec (sandeepcloud-portfolio-redis-1), suppressed</description>
+  </rule>
+
+  <rule id="100116" level="0">
+    <if_sid>87907</if_sid>
+    <field name="docker.Actor.Attributes.name" type="pcre2">^sandeepcloud_portfolio_api$</field>
+    <field name="docker.Action" type="pcre2">^\Qexec_start: node -e fetch('http://127.0.0.1:3001/readyz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\E\s*$</field>
+    <description>Docker: portfolio API healthcheck exec (sandeepcloud_portfolio_api), suppressed</description>
+  </rule>
+
+</group>
+
+<group name="web,accesslog,home_soc_tuning,">
+
+  <!--
+    2026-10-10: 31151 "Multiple web server 400 error codes from same source ip" (level 10) = 6 of 44 Discord
+    pings in 2 days. All were internet scanners hitting 404s; on 10-10 04:38 the same scanner also fired our
+    100212 (secrets-file probes, level 10), i.e. two pings for one event. 100211/100212 already page for the
+    dangerous case (probes for .env/.git/.aws/.ssh/.htpasswd, any 2xx). Generic 404 scanning of a public
+    server is background noise: keep it stored and searchable (level 8), but don't page.
+    Same rule, same ID, same logic; only level 10 -> 8 (overwrite = full copy of the stock rule, 0245-web_rules.xml).
+  -->
+  <rule id="31151" level="8" frequency="14" timeframe="90" overwrite="yes">
+    <if_matched_sid>31101</if_matched_sid>
+    <same_source_ip />
+    <description>Multiple web server 400 error codes </description>
+    <description>from same source ip.</description>
+    <mitre>
+      <id>T1595.002</id>
+    </mitre>
+    <group>web_scan,recon,pci_dss_6.5,pci_dss_11.4,gdpr_IV_35.7.d,nist_800_53_SA.11,nist_800_53_SI.4,tsc_CC6.6,tsc_CC7.1,tsc_CC8.1,tsc_CC6.1,tsc_CC6.8,tsc_CC7.2,tsc_CC7.3,</group>
+  </rule>
+
+  <!--
+    2026-12-24: scanner floods from the Ad-Blocker's public setup page. In one day, 228 level 10 alerts:
+    100212 x180, 31153 x27, 31154 x20, 31152 x1. These rules fire again for every few requests while a scan
+    goes on. Checked in nginx's access log: the scanners only got 2xx for the public page and its files.
+    Same as 31151: level 10 -> 8, kept in the dashboard, no Discord ping. Full copies of the stock rules
+    (0245-web_rules.xml, v4.14.12), only the level differs: compare again at a Wazuh upgrade.
+    100212 is ours, so its level is changed in home_soc_detections.xml.
+    Still pages: 100211 (level 12), a secrets-file probe that got a 2xx.
+  -->
+  <rule id="31152" level="8" frequency="8" timeframe="120" overwrite="yes">
+    <if_matched_sid>31103</if_matched_sid>
+    <same_source_ip />
+    <description>Multiple SQL injection attempts from same </description>
+    <description>source ip.</description>
+    <mitre>
+      <id>T1055</id>
+    </mitre>
+    <group>attack,sql_injection,pci_dss_6.5,pci_dss_11.4,pci_dss_6.5.1,gdpr_IV_35.7.d,nist_800_53_SA.11,nist_800_53_SI.4,tsc_CC6.6,tsc_CC7.1,tsc_CC8.1,tsc_CC6.1,tsc_CC6.8,tsc_CC7.2,tsc_CC7.3,</group>
+  </rule>
+
+  <rule id="31153" level="8" frequency="10" timeframe="120" overwrite="yes">
+    <if_matched_sid>31104</if_matched_sid>
+    <same_source_ip />
+    <description>Multiple common web attacks from same source ip.</description>
+    <mitre>
+      <id>T1055</id>
+      <id>T1083</id>
+    </mitre>
+    <group>attack,pci_dss_6.5,pci_dss_11.4,gdpr_IV_35.7.d,nist_800_53_SA.11,nist_800_53_SI.4,tsc_CC6.6,tsc_CC7.1,tsc_CC8.1,tsc_CC6.1,tsc_CC6.8,tsc_CC7.2,tsc_CC7.3,</group>
+  </rule>
+
+  <rule id="31154" level="8" frequency="10" timeframe="120" overwrite="yes">
+    <if_matched_sid>31105</if_matched_sid>
+    <same_source_ip />
+    <description>Multiple XSS (Cross Site Scripting) attempts </description>
+    <description>from same source ip.</description>
+    <mitre>
+      <id>T1059</id>
+    </mitre>
+    <group>attack,pci_dss_6.5,pci_dss_11.4,pci_dss_6.5.7,gdpr_IV_35.7.d,nist_800_53_SA.11,nist_800_53_SI.4,tsc_CC6.6,tsc_CC7.1,tsc_CC8.1,tsc_CC6.1,tsc_CC6.8,tsc_CC7.2,tsc_CC7.3,</group>
+  </rule>
+
+</group>
+
+<group name="local,audit,home_soc_tuning,">
+
+  <!--
+    2026-10-10: auditd ANOM_PROMISCUOUS (rule 80710, level 10) pinged Discord on every container restart
+    on sandeepcloud. Proven benign: at 20:27:41 UTC Watchtower pulled a new shiftsentry image and
+    recreated the container; one second later 2x 80710 for the old and new veth interfaces. Docker
+    attaches each container's veth to its bridge, which toggles promiscuous mode. 15/15 alerts that
+    day were veth* devices with auid=4294967295 (unset = kernel/dockerd, no logged-in user).
+    Scope: ONLY veth* devices AND no human auid. Promiscuous mode on a real NIC (ens5/eth0, a sniffer)
+    or anything caused by a logged-in user still fires 80710 at level 10.
+    Level 3 (not 0): still stored and searchable, just no Discord page.
+    Example:
+    type=ANOM_PROMISCUOUS msg=audit(1791664063.335:17963): dev=vethfdbb7eb prom=256 old_prom=0 auid=4294967295 uid=0 gid=0 ses=4294967295
+  -->
+  <rule id="100108" level="3">
+    <if_sid>80710</if_sid>
+    <field name="audit.dev" type="pcre2">^veth[0-9a-f]+$</field>
+    <field name="audit.auid" type="pcre2">^4294967295$</field>
+    <description>Auditd: Docker veth interface promiscuous mode change (container start/stop), expected</description>
+  </rule>
+
+</group>
+
+<group name="local,rootcheck,home_soc_tuning,">
+
+  <!--
+    2026-10-09: rootcheck "Trojaned version of file" (rule 510, level 7) on adblocker for ls, env, echo,
+    chown, chmod, chgrp, cat, uname, date, md5sum. FALSE POSITIVE, proven:
+      - Ubuntu 26.04 ships Rust coreutils (uutils): all 10 are links to ONE multicall binary
+        /usr/lib/cargo/bin/coreutils/* (package rust-coreutils 0.10.0-1ubuntu2~26.04.1)
+      - dpkg --verify clean; sha256 identical to a fresh copy from the Ubuntu archive (27a7d8f6...)
+      - the multicall binary contains "bash" (shell completions), "/bin/sh", "dev/random"... which hit
+        rootcheck's generic string signatures in rootkit_trojans.txt
+    Scope: only the Generic-signature finding on exactly these 10 paths. Other rootcheck findings still alert.
+    Compensating control: FIM on /usr/bin + /bin (default), and on /usr/lib/cargo/bin (adblocker, real binaries).
+    Same pattern as Wazuh's own rule 511 (level-0 child of 510).
+  -->
+  <rule id="100101" level="0">
+    <if_sid>510</if_sid>
+    <match type="pcre2">^Trojaned version of file '/(?:usr/)?bin/(?:ls|env|echo|chown|chmod|chgrp|cat|uname|date|md5sum)' detected\. Signature used: '[^']*' \(Generic\)\.$</match>
+    <description>Rootcheck: Rust coreutils (uutils) generic-signature false positive, suppressed</description>
+  </rule>
+
+</group>
+
+<group name="local,vulnerability-detector,home_soc_tuning,">
+
+  <!--
+    2026-10-14: vulnerability detection re-enabled on the homelab laptop. ~95 % of all findings are the
+    Ubuntu kernel (package linux-aws: sandeepcloud 242 Critical / 1370 High, adblocker 152 / 861), with
+    NO fixed kernel from Ubuntu yet (both servers already run the newest 7.0.0-1014-aws). Stock rules
+    23505 (High, L10) and 23506 (Critical, L13) page Discord (level >= 10). When unattended-upgrades
+    installs a new kernel package, the still-open kernel CVEs are re-evaluated against the new package and
+    can arrive as hundreds of "new" Active alerts at once = Discord flood.
+    Scope: ONLY packages named linux-* (linux-aws, linux-image-*, linux-modules-*, linux-headers-*, ...).
+    Every other package still pages at High/Critical. Level 7 (same as Medium): still stored, searchable
+    and shown in Vulnerability Detection > Inventory; just no Discord ping. Review kernel CVEs there,
+    and reboot after kernel updates (unattended-upgrades does not reboot).
+  -->
+  <rule id="100109" level="7">
+    <if_sid>23505, 23506</if_sid>
+    <field name="vulnerability.package.name" type="pcre2">^linux-</field>
+    <description>Vulnerability (kernel, demoted from $(vulnerability.severity) to avoid Discord floods): $(vulnerability.cve) affects $(vulnerability.package.name)</description>
+  </rule>
+
+</group>

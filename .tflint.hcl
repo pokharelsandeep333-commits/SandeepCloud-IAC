@@ -7,9 +7,16 @@ plugin "terraform" {
   preset  = "recommended"
 }
 
-# For envs/azure-drill and envs/azure-adblocker (the AWS ruleset went with the AWS code into archive/aws/ on 2026-12-09).
+# For envs/azure-drill and envs/azure-adblocker
 plugin "azurerm" {
   enabled = true
   version = "0.33.0"
   source  = "github.com/terraform-linters/tflint-ruleset-azurerm"
+}
+
+# For envs/aws-wazuh
+plugin "aws" {
+  enabled = true
+  version = "0.50.0"
+  source  = "github.com/terraform-linters/tflint-ruleset-aws"
 }

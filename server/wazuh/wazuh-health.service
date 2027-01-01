@@ -1,0 +1,10 @@
+[Unit]
+Description=Check that Wazuh works and tell Uptime Kuma
+After=docker.service tailscaled.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wazuh-health
+StateDirectory=wazuh-health
+StateDirectoryMode=0700
+TimeoutStartSec=3min
