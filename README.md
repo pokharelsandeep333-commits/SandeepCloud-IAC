@@ -75,7 +75,10 @@ flowchart TB
 
     subgraph aws["☁️ AWS · EC2 server in Terraform · 10 hours a day"]
         wazuh["🛰️ Wazuh<br/>manager · indexer · dashboard<br/>nothing open to the internet"]
+        hermes["🤖 Hermes<br/>AI agent, reads the alerts"]
     end
+
+    telegram([📱 Telegram])
 
     devices -->|HTTPS| abnginx --> agh
     devices -->|TLS| agh
@@ -85,6 +88,9 @@ flowchart TB
     tailnet -.->|"SSH · dashboard"| wazuh
     wazuh -->|daily| r2
     wazuh -.->|"pushes, via tailnet"| kuma
+    wazuh -->|"level 7 and up"| hermes
+    hermes -->|"only when needed"| telegram
+    tailnet -.->|"web app"| hermes
 
     user -->|HTTPS| edge
     cfd ==>|"① VM dials out once, stays open"| edge
@@ -108,6 +114,7 @@ flowchart TB
 
 - **Two doors, both opened from the inside, so the VM has no open ports.** `cloudflared` is the public door: ① it dials out to Cloudflare once and keeps the connection open, ② each visitor's request comes back down that connection to nginx on `localhost:443`. `tailscaled` is the private door: Tailscale SSH, only for devices on the tailnet.
 - **Wazuh has its own server on AWS since 2027-01-01,** in a new account. Nothing is open to the internet: the agents, the dashboard and SSH all come in over the tailnet. It runs 10 hours a day to save credits ([`envs/aws-wazuh`](envs/aws-wazuh/README.md)).
+- **Hermes, an AI agent, runs next to Wazuh since 2027-01-01.** It reads the new alerts every 5 minutes, messages on Telegram only when something needs attention, and helps fix things in a chat. Its web app is on the tailnet only ([`server/hermes`](server/hermes/README.md)).
 - **The old AWS stack is gone.** Both servers were torn down on 2026-10-29. The CloudTrail trail, both S3 buckets (trail logs and Terraform state) and the Wazuh reader were deleted on 2026-12-09; the account closed on 2026-12-27.
 - **The Ad-Blocker is public on purpose.** Anyone can use its encrypted DNS: over HTTPS, and over TLS on port 853 for Android. [`dns.sandeeppokharel.com.np`](https://dns.sandeeppokharel.com.np/) has the setup steps for each device. Its dashboard and SSH are on the tailnet only. It was off from 2026-10-29 to 2026-12-23, then restored from its R2 backup with `restore.sh`.
 - **Uptime Kuma runs next to the Ad-Blocker, not on the laptop it watches,** so an outage of the laptop or the home internet still sends an alert. It checks the public sites and expects regular pushes from the laptop and the backups. Tailnet only.
@@ -244,6 +251,7 @@ Phase 3 took the first scan's **25 findings (Checkov 16, Trivy 9)** to zero: **7
 
 | `CKV_AWS_130` / `AWS-0164` public address, `AWS-0104` outbound to any address | Wazuh server (`envs/aws-wazuh`) | The cheapest way out: a NAT gateway costs over $30 a month. Nothing is let in, and outbound is limited to TCP 80 and 443, and UDP |
 | `CKV2_AWS_11` / `AWS-0178` flow logs, `CKV_AWS_126` detailed monitoring, `CKV_AWS_297` customer-managed key on the schedules | Wazuh server (`envs/aws-wazuh`) | Each costs money and adds little: nothing is let in, Uptime Kuma watches the server, and a schedule only holds an hour and a server ID |
+| Hermes, an AI agent, has full sudo (not a scanner finding) | Wazuh server (`server/hermes`) | It should help fix things, not only report. Alerts hold text that attackers write, so whoever tricks it controls that server. What limits it is in [its README](server/hermes/README.md) |
 
 ## 📁 Repository layout
 
