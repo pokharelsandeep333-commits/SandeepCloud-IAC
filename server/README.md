@@ -1,6 +1,6 @@
 # server/
 
-What runs **inside** the two servers. Terraform or a Hyper-V script builds the machine; these files tell a fresh one what to run. They began as read-only copies of the live servers on 2026-10-25, and the servers are now kept matching this folder.
+What runs **inside** the servers. Terraform or a Hyper-V script builds the machine; these files tell a fresh one what to run. They began as read-only copies of the live servers on 2026-10-25, and the servers are now kept matching this folder.
 
 > [!NOTE]
 > **Where they run:** SandeepCloud on a Hyper-V VM on the homelab laptop, behind a Cloudflare Tunnel ([`homelab/hyperv`](homelab/hyperv/)), since 2026-10-28. The Ad-Blocker on Azure ([`envs/azure-adblocker`](../envs/azure-adblocker/README.md)), since 2026-12-23. The AWS servers they came from were torn down on 2026-10-29.
@@ -24,6 +24,7 @@ What runs **inside** the two servers. Terraform or a Hyper-V script builds the m
 | `beszel/` | `/usr/local/bin`, `/usr/local/libexec`, `/etc/beszel-agent`, systemd | New 2026-12-23: the resource agent and its statistics-only Docker gateway, one installer for both servers. See [`beszel/README.md`](beszel/README.md) |
 | `sandeepcloud/host/etc/...` | the same path under `/etc` | Copied as-is (2026-10-26): the CIS and audit hardening, applied by `provision/bootstrap.sh`. Since 2026-12-24 also the [nightly updates](#nightly-updates). Since 2027-01-01 also the VM's own DNS servers (`systemd/network/`) |
 | `adblocker/host/etc/...` | the same path under `/etc` | Copied as-is (2026-10-26): sshd and journald drop-ins. Since 2026-12-24 also the [nightly updates](#nightly-updates) |
+| `wazuh/` | the Wazuh server: run from the repo clone, secrets in `/opt/wazuh` | New 2027-01-01: Wazuh on its own server ([`envs/aws-wazuh`](../envs/aws-wazuh/README.md)). See [`wazuh/README.md`](wazuh/README.md) |
 | `homelab/rest-server/docker-compose.yml` | the homelab laptop (WSL), not either server | Written new: the append-only restic target for the weekly backups. See [`backup/README.md`](backup/README.md#-the-homelab-end-rest-server) |
 | `homelab/hyperv/` | the homelab laptop (Hyper-V), not either server | Written new: SandeepCloud's VM, built from the same cloud-init file as the clouds. See [`homelab/hyperv/README.md`](homelab/hyperv/README.md) |
 | `adblocker/adguardhome/docker-compose.yml` | run from the repo clone, `/home/ubuntu/SandeepCloud-IAC` | Rebuilt from `docker inspect` (the old server used `docker run`), then changed 2026-12-23: AdGuard Home v1, DNS over TLS on 853, a health check, a memory limit |

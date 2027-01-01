@@ -1,0 +1,17 @@
+# The indexer's users. setup.sh fills in the hashes. Only the two that Wazuh needs: the official
+# file also has four demo users with published passwords.
+_meta:
+  type: "internalusers"
+  config_version: 2
+
+admin:
+  hash: "@@ADMIN_HASH@@"
+  reserved: true
+  backend_roles:
+    - "admin"
+  description: "Dashboard login, and how the manager sends alerts in"
+
+kibanaserver:
+  hash: "@@DASHBOARD_HASH@@"
+  reserved: true
+  description: "The dashboard's own connection"

@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (gitignored) and fill in.
+account_id     = "<ACCOUNT_ID>"       # aws sts get-caller-identity --profile sandeep-main
+repo_ref       = "<FULL_COMMIT_SHA>"  # git rev-parse origin/main
+ssh_public_key = "ssh-ed25519 <KEY>"  # without its comment
+
+# Leave this out for the first two weeks (day and night), then 10 hours a day:
+# run_hours = { start = 12, stop = 22 }

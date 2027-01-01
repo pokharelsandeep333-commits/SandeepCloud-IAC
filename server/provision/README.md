@@ -5,7 +5,7 @@ Builds a server from nothing on any cloud that ships an Ubuntu 24.04 or 26.04 im
 | Stage | Who runs it | Holds secrets? | Does |
 |---|---|---|---|
 | [`cloud-init.yaml.tftpl`](cloud-init.yaml.tftpl) → [`bootstrap.sh`](bootstrap.sh) | The cloud, on first boot | **No** | User `ubuntu` (uid 1000), packages, Docker, Tailscale, the Wazuh agent (4.14.12, held, off), restic and the backup units, `cloudflared` and its unit on SandeepCloud (off), and the host hardening from [`../sandeepcloud/host/`](../sandeepcloud/host/) or [`../adblocker/host/`](../adblocker/host/) |
-| [`restore.sh`](restore.sh) | Sandeep, by hand, as root | Typed in at run time | Joins Tailscale, restores the backup, starts the apps, turns on the Wazuh agent and the backup timers |
+| [`restore.sh`](restore.sh) | Sandeep, by hand, as root | Typed in at run time | Joins Tailscale, restores the backup, starts the apps, turns on the Wazuh agent and the backup timers. The Wazuh server joins as `tag:wazuh`; its very first install uses [`../wazuh/setup.sh`](../wazuh/setup.sh) instead |
 | [`tunnel-up.sh`](tunnel-up.sh) | Sandeep, by hand, as root, only on a host with no public IP | Typed in at run time | Stores the Cloudflare Tunnel token root-only and starts [`cloudflared-tunnel.service`](cloudflared-tunnel.service), which reads it as a systemd credential |
 | [`drill-egress.sh`](drill-egress.sh) + [`sandeepcloud-drill-egress.service`](sandeepcloud-drill-egress.service) | `restore.sh --drill` only | No | Blocks every connection from Docker containers to outside the host, re-applied at each boot before Docker starts. Never installed on the live server |
 
@@ -27,7 +27,7 @@ user_data = templatefile("${path.root}/../../server/provision/cloud-init.yaml.tf
 
 | Cloud | Field | Notes |
 |---|---|---|
-| AWS | `aws_instance.user_data` | 16 KB limit |
+| AWS | `aws_instance.user_data` | 16 KB limit. Done in [`envs/aws-wazuh/`](../../envs/aws-wazuh/) |
 | Azure | `azurerm_linux_virtual_machine.custom_data`, wrapped in `base64encode()` | 64 KB limit. Set `admin_username = "ubuntu"`. Changing it rebuilds the VM, so `ignore_changes`. Done in [`envs/azure-drill/`](../../envs/azure-drill/) and [`envs/azure-adblocker/`](../../envs/azure-adblocker/), which also turn Windows line endings back into LF |
 | GCP | `metadata.user-data` | |
 | Oracle | `metadata.user_data`, wrapped in `base64encode()` | Oracle's Ubuntu images add their own iptables rules; check 80/443 on the first drill |

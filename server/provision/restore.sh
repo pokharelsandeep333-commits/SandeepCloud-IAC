@@ -1,6 +1,6 @@
 #!/bin/bash
 # Bring a freshly bootstrapped server back from its restic backup. Run by hand, as root:
-#   restore.sh [--drill] [--from r2|homelab] sandeepcloud|adblocker [SNAPSHOT]
+#   restore.sh [--drill] [--from r2|homelab] sandeepcloud|adblocker|wazuh [SNAPSHOT]
 #
 # SNAPSHOT defaults to latest. It is looked up once and pinned to its ID, so both restore passes
 # (files, then the Nextcloud volume) read the same backup even if a new one lands in between.
@@ -25,8 +25,8 @@
 #   /etc/restic/r2.env      the R2 repository URL and the bucket-scoped token
 #                           (with --from homelab: /etc/restic/homelab.env instead)
 #   /etc/restic/password    the restic password
-# It then asks for one more key: a Tailscale auth key (one-off, tagged tag:server, or tag:drill
-# for a drill). The key reaches tailscale through a file in /run that is deleted right after,
+# It then asks for one more key: a Tailscale auth key (one-off, tagged tag:server, tag:wazuh for
+# the Wazuh server, or tag:drill for a drill). The key reaches tailscale through a file in /run that is deleted right after,
 # never on a command line.
 #
 # An app whose image can't be pulled (or a wiki that can't be cloned) is left out, and the end of
@@ -38,7 +38,7 @@ set -euo pipefail
 umask 077
 
 usage() {
-  echo "usage: $0 [--drill] [--from r2|homelab] sandeepcloud|adblocker [SNAPSHOT]" >&2
+  echo "usage: $0 [--drill] [--from r2|homelab] sandeepcloud|adblocker|wazuh [SNAPSHOT]" >&2
   exit 2
 }
 drill=no
@@ -73,9 +73,13 @@ if [ "$drill" = yes ]; then
 fi
 marker_dir=/var/lib/sandeepcloud-provision
 case "$host" in
-  sandeepcloud | adblocker) ;;
+  sandeepcloud | adblocker | wazuh) ;;
   *) usage ;;
 esac
+if [ "$host" = wazuh ] && { [ "$drill" = yes ] || [ "$from" = homelab ]; }; then
+  echo "wazuh: no --drill and no homelab copy, only a normal restore from r2" >&2
+  exit 2
+fi
 if [ "$(id -u)" -ne 0 ]; then
   echo "run as root (sudo)" >&2
   exit 1
@@ -137,6 +141,9 @@ else
   trap 'rm -f "$keyfile"' EXIT
   ts_name="$host"
   ts_tag=tag:server
+  if [ "$host" = wazuh ]; then
+    ts_tag=tag:wazuh # agents may reach it, and it may reach almost nothing
+  fi
   if [ "$drill" = yes ]; then
     ts_name="$host-drill"
     ts_tag=tag:drill # its own tag, so the policy can keep it away from the homelab
@@ -391,6 +398,19 @@ EOF
       tailscale serve --bg --https=3443 http://localhost:3001
     fi
     ;;
+
+  wazuh)
+    step "Wazuh"
+    # create makes the volumes; then the backup's files go over the image's defaults
+    wazuh-compose create --quiet-pull
+    "${rt[@]}" restore "$snap" --target / \
+      --include /var/lib/docker/volumes/wazuh_etc \
+      --include /var/lib/docker/volumes/wazuh_api \
+      --include /var/lib/docker/volumes/wazuh_logs
+    # An unhealthy start must not stop the backups below from being turned on
+    wazuh_ok=yes
+    bash "$repo/server/wazuh/start.sh" || wazuh_ok=no
+    ;;
 esac
 
 # --- Wazuh agent: same identity as before if the backup holds it ------------------------------
@@ -414,6 +434,7 @@ if [ "$drill" = yes ]; then
   echo "drill: left off (the live server backs up to the same repository as $host)"
 else
   for t in r2 homelab; do
+    [ -f "/etc/restic/$t.env" ] || continue # the Wazuh server has no homelab copy
     if placeholders "/etc/restic/$t.env"; then
       echo "$t: fill in /etc/restic/$t.env, then: systemctl enable --now restic-backup-$t.timer"
     else
@@ -427,6 +448,8 @@ step "Beszel agent"
 beszel_ok=yes
 if [ "$drill" = yes ]; then
   echo "drill: left off (the hub watches the live server)"
+elif [ "$host" = wazuh ]; then
+  echo "not on this server"
 else
   bash "$repo/server/beszel/install.sh" || beszel_ok=no
 fi
@@ -488,6 +511,21 @@ DNS still points at the live server, so test this copy over the tailnet:
 Reboot once and run: sudo sandeepcloud-drill-egress status   (the block must survive it)
 Never run tunnel-up.sh here. When done, delete this VM and its Tailscale node ($host-drill).
 EOF
+  exit 0
+fi
+if [ "$host" = wazuh ]; then
+  cat <<EOF
+
+Restore of wazuh done. Left by hand (envs/aws-wazuh/README.md):
+  - Tailscale: delete the old wazuh node, rename this one if it came up as wazuh-1, and give it the
+    old node's IPv4 address (Machines, then Edit machine IPv4). The agents connect to that address.
+  - Check that every agent is Active: sudo docker exec wazuh-manager /var/ossec/bin/agent_control -l
+  - The dashboard starts empty. Older alerts are back as files, in the wazuh_logs volume.
+EOF
+  if [ "$wazuh_ok" = no ]; then
+    echo "  - Wazuh isn't healthy yet. Look at it, then run: sudo bash $repo/server/wazuh/start.sh" >&2
+    exit 1
+  fi
   exit 0
 fi
 cat <<EOF

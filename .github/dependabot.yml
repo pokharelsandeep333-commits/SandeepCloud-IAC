@@ -10,13 +10,14 @@
 # - archive/aws/ is frozen and not watched.
 #
 # Before merging:
-# - Terraform: Sandeep runs `terraform plan` in envs/cloudflare and
-#   envs/azure-adblocker. Both say "No changes." (only the lock file and
+# - Terraform: Sandeep runs `terraform plan` in envs/cloudflare,
+#   envs/azure-adblocker and envs/aws-wazuh. All say "No changes." (only the lock file and
 #   constraint change).
 # - Docker (server/): the VM has to match main, so a merged image bump gets
 #   deployed on the VM in the same session (pull + up -d, Sandeep's go) and
 #   recorded in the vault IaC notes. An AdGuard Home or Uptime Kuma bump goes
-#   to the Ad-Blocker server the same way. Read AdGuard's notes first: since
+#   to the Ad-Blocker server the same way, a Wazuh bump to the Wazuh server
+#   (before its agents). Read AdGuard's notes first: since
 #   v1, a minor release can break things.
 
 version: 2
@@ -43,6 +44,7 @@ updates:
       - "/envs/cloudflare"
       - "/envs/azure-drill"
       - "/envs/azure-adblocker"
+      - "/envs/aws-wazuh"
       - "/modules/cloudflare-zone"
     schedule:
       interval: "weekly"
@@ -64,6 +66,7 @@ updates:
       - "/server/homelab/rest-server"
       - "/server/adblocker/adguardhome"
       - "/server/adblocker/uptime-kuma"
+      - "/server/wazuh"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -85,6 +88,9 @@ updates:
       # (Nextcloud goes one major at a time, with occ upgrade; MariaDB and
       # Redis change their data formats).
       - dependency-name: "nextcloud"
+        update-types: ["version-update:semver-major"]
+      # Wazuh 5 doesn't load 4.x rules: a project of its own.
+      - dependency-name: "wazuh/*"
         update-types: ["version-update:semver-major"]
       - dependency-name: "mariadb"
         update-types: ["version-update:semver-major"]

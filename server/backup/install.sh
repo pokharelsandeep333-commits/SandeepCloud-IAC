@@ -1,6 +1,6 @@
 #!/bin/bash
 # Install the restic backup on one server. Run as root from a checkout of this repo:
-#   sudo ./server/backup/install.sh sandeepcloud|adblocker
+#   sudo ./server/backup/install.sh sandeepcloud|adblocker|wazuh
 #
 # Safe to re-run: it upgrades restic and the scripts, and never overwrites the
 # credential files once they exist. It does not enable the timers; README.md
@@ -14,9 +14,9 @@ RESTIC_SHA256=f415415624dcc452f2a02b8c33641791a8c6d6d3b65bbb3543fcf9a25151585c
 
 host="${1:-}"
 case "$host" in
-  sandeepcloud | adblocker) ;;
+  sandeepcloud | adblocker | wazuh) ;;
   *)
-    echo "usage: $0 sandeepcloud|adblocker" >&2
+    echo "usage: $0 sandeepcloud|adblocker|wazuh" >&2
     exit 2
     ;;
 esac
@@ -71,8 +71,13 @@ KEEP_MONTHLY=6
 EOF
 fi
 
-# Credential templates: copied once, filled in by hand, never overwritten
-for target in r2 homelab; do
+# Credential templates: copied once, filled in by hand, never overwritten. The Wazuh server has
+# no homelab copy: the tailnet policy keeps it away from the laptop
+targets=(r2 homelab)
+if [ "$host" = wazuh ]; then
+  targets=(r2)
+fi
+for target in "${targets[@]}"; do
   if [ ! -f "/etc/restic/$target.env" ]; then
     install -m 0600 "$here/$target.env.example" "/etc/restic/$target.env"
   fi
@@ -85,12 +90,12 @@ systemctl daemon-reload
 
 cat <<EOF
 
-Installed for $host. Next (see server/backup/README.md):
-  1. Fill in /etc/restic/r2.env and /etc/restic/homelab.env
+Installed for $host. Next (see server/backup/README.md), for: ${targets[*]}
+  1. Fill in /etc/restic/<target>.env
   2. Put the restic password in /etc/restic/password (0600)
-  3. restic-target r2 init, and restic-target homelab init
+  3. restic-target <target> init
   4. systemctl start restic-backup@r2.service, then check journalctl -u restic-backup@r2
-  5. systemctl enable --now restic-backup-r2.timer restic-backup-homelab.timer
+  5. systemctl enable --now restic-backup-<target>.timer
 EOF
 if [ ! -f /etc/restic/password ]; then
   echo "Note: /etc/restic/password does not exist yet."
